@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { crearTienda, refreshSesion } from '../api/auth';
-import { useAuth } from '../auth/AuthContext';
-import AdminShell from '../components/AdminShell';
+import { crearTienda, refreshSesion } from '../../features/auth/api';
+import { useAuth } from '../../features/auth/AuthContext';
+import AdminShell from '../../shared/components/AdminShell';
 
 export default function CrearTiendaPage() {
   const { accessToken, email, restaurando, guardarSesion } = useAuth();

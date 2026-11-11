@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { leerMfa, logout as apiLogout, refreshSesion } from '../api/auth';
+import { leerMfa, logout as apiLogout, refreshSesion } from './api';
 
 interface Sesion {
   accessToken: string | null;

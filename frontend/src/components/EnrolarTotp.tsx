@@ -6,8 +6,8 @@ import {
   extraerSecretOtpauth,
   iniciarEnrolamientoTotp,
   loginPaso2,
-} from '../api/auth';
-import { useAuth } from '../auth/AuthContext';
+} from '../features/auth/api';
+import { useAuth } from '../features/auth/AuthContext';
 
 /**
  * Enrolamiento 2FA inline (sin navegar): QR → confirmar → backup codes →

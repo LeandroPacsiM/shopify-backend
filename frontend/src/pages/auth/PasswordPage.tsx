@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { confirmarResetPassword, solicitarResetPassword } from '../api/auth';
-import AuthLayout from '../components/AuthLayout';
+import { confirmarResetPassword, solicitarResetPassword } from '../../features/auth/api';
+import AuthLayout from '../../shared/components/AuthLayout';
 
 export default function PasswordPage() {
   const [email, setEmail] = useState('');

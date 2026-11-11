@@ -6,8 +6,8 @@ import {
   confirmarEnrolamientoTotp,
   extraerSecretOtpauth,
   iniciarEnrolamientoTotp,
-} from '../api/auth';
-import AuthLayout from '../components/AuthLayout';
+} from '../../features/auth/api';
+import AuthLayout from '../../shared/components/AuthLayout';
 
 export default function TotpPage() {
   const [email, setEmail] = useState('');

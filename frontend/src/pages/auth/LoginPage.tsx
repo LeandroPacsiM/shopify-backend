@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { loginPaso1, loginPaso2, loginPaso2Trial } from '../api/auth';
-import { useAuth } from '../auth/AuthContext';
-import AuthLayout from '../components/AuthLayout';
+import { loginPaso1, loginPaso2, loginPaso2Trial } from '../../features/auth/api';
+import { useAuth } from '../../features/auth/AuthContext';
+import AuthLayout from '../../shared/components/AuthLayout';
 
 export default function LoginPage() {
   const nav = useNavigate();

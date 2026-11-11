@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../../features/auth/AuthContext';
 
 const NAV = [
   { to: '/admin', label: 'Inicio', ico: '⌂' },

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { misTiendas } from '../api/auth';
-import type { MiTienda } from '../api/auth';
-import { useAuth } from '../auth/AuthContext';
-import AdminShell from '../components/AdminShell';
+import { misTiendas } from '../features/auth/api';
+import type { MiTienda } from '../features/auth/api';
+import { useAuth } from '../features/auth/AuthContext';
+import AdminShell from '../shared/components/AdminShell';
 
 /** Mis tiendas: membresías del comerciante (funciona en trial). */
 export default function TiendasPage() {

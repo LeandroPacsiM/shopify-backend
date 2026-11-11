@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { useAuth } from '../auth/AuthContext';
-import AdminShell from '../components/AdminShell';
-import EnrolarTotp from '../components/EnrolarTotp';
+import { useAuth } from '../../features/auth/AuthContext';
+import AdminShell from '../../shared/components/AdminShell';
+import EnrolarTotp from '../../shared/components/EnrolarTotp';
 
 export default function AdminPage() {
   const { accessToken, roles, email, mfa, restaurando, salir, refrescar } = useAuth();

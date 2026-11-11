@@ -5,9 +5,9 @@ import {
   confirmarVerificacionEmail,
   loginPaso2Trial,
   solicitarVerificacionEmail,
-} from '../api/auth';
-import { useAuth } from '../auth/AuthContext';
-import AuthLayout from '../components/AuthLayout';
+} from '../../features/auth/api';
+import { useAuth } from '../../features/auth/AuthContext';
+import AuthLayout from '../../shared/components/AuthLayout';
 
 interface EstadoLlegada {
   email?: string;

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { registroAdministrativo } from '../api/auth';
-import AuthLayout from '../components/AuthLayout';
+import { registroAdministrativo } from '../../features/auth/api';
+import AuthLayout from '../../shared/components/AuthLayout';
 
 export default function RegistroPage() {
   const nav = useNavigate();

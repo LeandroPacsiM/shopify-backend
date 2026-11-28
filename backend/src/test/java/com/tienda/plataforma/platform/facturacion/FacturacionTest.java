@@ -72,9 +72,9 @@ class FacturacionTest {
 	SuscripcionEventoRepository eventos;
 
 	Tienda tienda;
-	Usuario admin;
+	Usuario owner;
 	Usuario cliente;
-	String jwtAdmin;
+	String jwtOwner;
 
 	@BeforeEach
 	void fixtures() {
@@ -85,13 +85,13 @@ class FacturacionTest {
 		tienda.setActiva(true);
 		tiendas.save(tienda);
 
-		admin = nuevoUsuario("fa-" + tag);
+		owner = nuevoUsuario("fa-" + tag);
 		TiendaUsuario vinculo = new TiendaUsuario();
 		vinculo.setTienda(tienda);
-		vinculo.setUsuario(admin);
-		vinculo.setRolTienda(TiendaUsuario.ADMIN);
+		vinculo.setUsuario(owner);
+		vinculo.setRolTienda(TiendaUsuario.STORE_OWNER);
 		tiendaUsuarios.save(vinculo);
-		jwtAdmin = jwtService.acceso(admin.getId(), List.of("admin"));
+		jwtOwner = jwtService.acceso(owner.getId(), List.of());
 
 		cliente = nuevoUsuario("fc-" + tag);
 		Cliente c = new Cliente();
@@ -103,22 +103,22 @@ class FacturacionTest {
 
 	@Test
 	void suscribirVerCancelar() throws Exception {
-		mvc.perform(post("/api/admin/facturacion/suscribir")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/facturacion/suscribir")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"plan\":\"mensual\"}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.estado").value("pendiente"));
 
-		mvc.perform(get("/api/admin/facturacion")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(get("/api/tienda/facturacion")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.plan").value("mensual"));
 
-		mvc.perform(post("/api/admin/facturacion/cancelar")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/facturacion/cancelar")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.estado").value("cancelada"));

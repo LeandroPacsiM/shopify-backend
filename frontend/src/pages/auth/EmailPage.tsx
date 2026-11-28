@@ -8,6 +8,7 @@ import {
 } from '../../features/auth/api';
 import { useAuth } from '../../features/auth/AuthContext';
 import AuthLayout from '../../shared/components/AuthLayout';
+import { Banner, Btn, Field, TextInput } from '../../shared/components/ui';
 
 interface EstadoLlegada {
   email?: string;
@@ -75,47 +76,48 @@ export default function EmailPage() {
       }
       pie={
         <>
-          ¿Ya lo activaste? <Link to="/login">Inicia sesión</Link>
+          ¿Ya lo activaste?{' '}
+          <Link to="/login" className="font-semibold text-brand">
+            Inicia sesión
+          </Link>
         </>
       }
     >
       {!enviado ? (
         <form onSubmit={onSolicitar}>
-          <label className="field">
-            <span>Correo electrónico</span>
-            <input
+          <Field label="Correo electrónico">
+            <TextInput
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="tucorreo@ejemplo.com"
             />
-          </label>
-          <button type="submit" className="btn btn-primary">
+          </Field>
+          <Btn type="submit" variant="primary" className="w-full">
             Enviar código
-          </button>
+          </Btn>
         </form>
       ) : (
         <form onSubmit={onConfirmar}>
-          <p className="muted small" style={{ marginTop: 0 }}>
+          <p className="mt-0 text-xs text-subdued">
             Código enviado a <b>{email}</b>
           </p>
-          <label className="field">
-            <span>Código de activación</span>
-            <input
+          <Field label="Código de activación">
+            <TextInput
               required
               value={token}
               onChange={(e) => setToken(e.target.value)}
               placeholder="Pégalo aquí"
             />
-          </label>
-          <button type="submit" className="btn btn-primary" disabled={entrando}>
+          </Field>
+          <Btn type="submit" variant="primary" className="w-full" disabled={entrando}>
             {entrando ? 'Entrando…' : 'Activar mi cuenta'}
-          </button>
+          </Btn>
         </form>
       )}
-      {msg && <p className="banner banner-ok">{msg}</p>}
-      {error && <p className="banner banner-error">{error}</p>}
+      {msg && <Banner kind="ok">{msg}</Banner>}
+      {error && <Banner kind="error">{error}</Banner>}
     </AuthLayout>
   );
 }

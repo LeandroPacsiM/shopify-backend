@@ -65,7 +65,7 @@ flowchart LR
 
     subgraph BACK["Backend Spring Boot (local dev → Render prod)"]
         API_OPS["/api/ops<br/>plataforma"]
-        API_ADM["/api/admin<br/>gestión por tienda"]
+        API_ADM["/api/tienda<br/>gestión por tienda"]
         API_SF["/api/storefront<br/>catálogo, carrito, cuenta"]
         API_CK["/api/checkout<br/>orden, pago, envío"]
     end
@@ -176,7 +176,7 @@ La plataforma principal (`/` y `/admin`) nunca aparece en este flujo. Esa es la 
 | `/t/:slug` pública | pública (lectura) | Tienda | `/api/storefront` GET + `tienda_id` | SEO sí, caché CDN sí |
 | `/t/:slug/cuenta`, `/carrito` | CUSTOMER de la tienda (actual: + 2FA; objetivo B: código verificado) | Tienda | `/api/storefront` | no-cache, noindex cuenta |
 | `/checkout/*` | CUSTOMER obligatorio (actual: + 2FA) | Checkout aislado | `/api/checkout` | `noindex, no-store`, sin nav tienda |
-| `/admin/*` | STORE_OWNER/ADMIN/OPERATOR de la tienda + 2FA | Admin | `/api/admin` | `noindex, no-store`, auditoría |
+| `/admin/*` | STORE_OWNER/ADMIN/OPERATOR de la tienda + 2FA | Admin | `/api/tienda` | `noindex, no-store`, auditoría |
 | `/ops-core-management` | SUPER_ADMIN + 2FA + IP | Ops | `/api/ops` | `noindex, no-store`, falso 404 si no autorizado |
 
 Reglas:
@@ -196,9 +196,9 @@ flowchart TB
         O2["GET /api/ops/auditoria"]
     end
     subgraph FE1["Plataforma / Admin"]
-        A1["GET /api/admin/pedidos"]
-        A2["PATCH /api/admin/inventario"]
-        A3["POST /api/admin/productos"]
+        A1["GET /api/tienda/pedidos"]
+        A2["PATCH /api/tienda/inventario"]
+        A3["POST /api/tienda/productos"]
     end
     subgraph FE2["Storefront"]
         S1["GET /api/storefront/productos?q"]

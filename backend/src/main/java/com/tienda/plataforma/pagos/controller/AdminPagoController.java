@@ -19,8 +19,8 @@ import jakarta.validation.Valid;
 
 /** Admin de tienda: reembolsos (RF-PAY-03, RF-ADMIN-03). */
 @RestController
-@RequestMapping("/api/admin/pagos")
-@Tag(name = "Admin pagos", description = "Reembolsos de la tienda")
+@RequestMapping("/api/tienda/pagos")
+@Tag(name = "Tienda pagos", description = "Reembolsos de la tienda")
 public class AdminPagoController {
 
 	private final PagoService pagoService;

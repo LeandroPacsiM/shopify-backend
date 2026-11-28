@@ -34,7 +34,8 @@ public class JwtFilter extends OncePerRequestFilter {
 				|| ruta.startsWith("/v3/api-docs")) {
 			return true;
 		}
-		return ruta.startsWith("/auth/") && !ruta.startsWith("/auth/tiendas");
+		return ruta.startsWith("/auth/") && !ruta.startsWith("/auth/tiendas")
+				&& !ruta.startsWith("/auth/invitaciones");
 	}
 
 	@Override

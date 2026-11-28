@@ -6,8 +6,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -78,6 +80,11 @@ public class FacturacionService {
 		this.precioAnual = precioAnual == null ? "" : precioAnual.trim();
 		String base = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
 		this.baseUrl = base;
+		org.slf4j.LoggerFactory.getLogger(FacturacionService.class).info(
+				"facturación stripe configurada={} (llave {}, precios {}/{})",
+				cobroConfigurado(), this.llave.isEmpty() ? "ausente" : "test",
+				this.precioMensual.isEmpty() ? "falta" : "ok",
+				this.precioAnual.isEmpty() ? "falta" : "ok");
 	}
 
 	@Transactional(readOnly = true)
@@ -169,6 +176,7 @@ public class FacturacionService {
 			throw new ConflictoException("evento inválido");
 		}
 		if (!FirmaStripe.verificar(whsec, cuerpo, firma)) {
+			LOG.warn("webhook stripe con firma inválida");
 			throw new NoAutorizadoException("firma inválida");
 		}
 		JsonNode id = raiz.get("id");
@@ -182,8 +190,9 @@ public class FacturacionService {
 		JsonNode objeto = raiz.path("data").path("object");
 		switch (tipo.asText()) {
 			case "invoice.payment_succeeded" -> {
+				String subId = idSuscripcionDeFactura(objeto);
 				Suscripcion s = suscripciones
-						.findByStripeSubscriptionId(objeto.path("subscription").asText())
+						.findByStripeSubscriptionId(subId)
 						.orElseThrow(() -> new NoEncontradoException("suscripcion"));
 				aplicarPago(s);
 				guardarEvento(s, id.asText(), tipo.asText());
@@ -202,6 +211,23 @@ public class FacturacionService {
 				return;
 			}
 		}
+	}
+
+	/**
+	 * La API 2026-10-28 movió el id de suscripción de la factura a
+	 * `parent.subscription_details.subscription`; las viejas lo traen en
+	 * `subscription`. Se aceptan ambas.
+	 */
+	private String idSuscripcionDeFactura(JsonNode factura) {
+		JsonNode legado = factura.path("subscription");
+		if (legado.isTextual() && !legado.asText().isBlank()) {
+			return legado.asText();
+		}
+		JsonNode moderno = factura.path("parent").path("subscription_details").path("subscription");
+		if (moderno.isTextual() && !moderno.asText().isBlank()) {
+			return moderno.asText();
+		}
+		throw new ConflictoException("evento sin suscripción");
 	}
 
 	private void aplicarPago(Suscripcion s) {
@@ -267,17 +293,20 @@ public class FacturacionService {
 			throw new IllegalStateException("stripe no disponible", e);
 		}
 		String baseClave = "facturacion-" + s.getId() + "-" + s.getPlan();
-		String customer = idDe(post("/v1/customers",
-				"metadata[tienda]=" + URLEncoder.encode(s.getTienda().getSlug(), StandardCharsets.UTF_8),
-				"facturacion-" + s.getId() + "-customer"));
-		String respuestaSub = post("/v1/subscriptions",
-				"customer=" + URLEncoder.encode(customer, StandardCharsets.UTF_8)
-						+ "&items[0][price]=" + URLEncoder.encode(precio, StandardCharsets.UTF_8)
-						+ "&payment_behavior=default_incomplete"
-						+ "&metadata[tienda]=" + URLEncoder.encode(s.getTienda().getSlug(), StandardCharsets.UTF_8)
-						+ "&expand[0]=" + URLEncoder.encode("latest_invoice.payment_intent",
-								StandardCharsets.UTF_8),
-				baseClave + "-subscription");
+		String cuerpoCustomer = "metadata[tienda]="
+				+ URLEncoder.encode(s.getTienda().getSlug(), StandardCharsets.UTF_8);
+		String customer = idDe(post("/v1/customers", cuerpoCustomer,
+				baseClave + "-customer-" + huella(cuerpoCustomer)));
+		String cuerpoSub = "customer=" + URLEncoder.encode(customer, StandardCharsets.UTF_8)
+				+ "&items[0][price]=" + URLEncoder.encode(precio, StandardCharsets.UTF_8)
+				+ "&payment_behavior=default_incomplete"
+				+ "&metadata[tienda]=" + URLEncoder.encode(s.getTienda().getSlug(), StandardCharsets.UTF_8)
+				+ "&expand[0]=" + URLEncoder.encode("latest_invoice.confirmation_secret",
+						StandardCharsets.UTF_8)
+				+ "&expand[1]=" + URLEncoder.encode("latest_invoice.payments",
+						StandardCharsets.UTF_8);
+		String respuestaSub = post("/v1/subscriptions", cuerpoSub,
+				baseClave + "-subscription-" + huella(cuerpoSub));
 		s.setStripeCustomerId(customer);
 		s.setStripeSubscriptionId(idDe(respuestaSub));
 		try {
@@ -302,7 +331,9 @@ public class FacturacionService {
 		try {
 			String cuerpo = get("/v1/subscriptions/"
 					+ URLEncoder.encode(s.getStripeSubscriptionId(), StandardCharsets.UTF_8)
-					+ "?expand%5B%5D=" + URLEncoder.encode("latest_invoice.payment_intent",
+					+ "?expand%5B0%5D=" + URLEncoder.encode("latest_invoice.confirmation_secret",
+							StandardCharsets.UTF_8)
+					+ "&expand%5B1%5D=" + URLEncoder.encode("latest_invoice.payments",
 							StandardCharsets.UTF_8));
 			return secretoDesdeSuscripcion(json.readTree(cuerpo));
 		} catch (Exception e) {
@@ -311,9 +342,18 @@ public class FacturacionService {
 		}
 	}
 
+	/**
+	 * Las versiones nuevas de la API devuelven el secreto en
+	 * `latest_invoice.confirmation_secret`; las viejas en
+	 * `latest_invoice.payment_intent`. Se aceptan ambas.
+	 */
 	private String secretoDesdeSuscripcion(JsonNode sub) {
-		JsonNode secreto = sub.path("latest_invoice").path("payment_intent").path("client_secret");
-		return secreto.isTextual() ? secreto.asText() : null;
+		JsonNode moderno = sub.path("latest_invoice").path("confirmation_secret").path("client_secret");
+		if (moderno.isTextual()) {
+			return moderno.asText();
+		}
+		JsonNode legado = sub.path("latest_invoice").path("payment_intent").path("client_secret");
+		return legado.isTextual() ? legado.asText() : null;
 	}
 
 	/**
@@ -395,6 +435,21 @@ public class FacturacionService {
 			throw e;
 		} catch (Exception e) {
 			throw new IllegalStateException("stripe no disponible", e);
+		}
+	}
+
+	/**
+	 * Huella del cuerpo para la llave de idempotencia: reintentos idénticos
+	 * (doble clic) reutilizan la llave, pero si cambia la forma de la petición
+	 * la llave cambia y Stripe no la rechaza por `idempotency_error`.
+	 */
+	private String huella(String cuerpo) {
+		try {
+			byte[] digest = MessageDigest.getInstance("SHA-256")
+					.digest(cuerpo.getBytes(StandardCharsets.UTF_8));
+			return HexFormat.of().formatHex(digest).substring(0, 12);
+		} catch (Exception e) {
+			throw new IllegalStateException("sha-256 no disponible", e);
 		}
 	}
 

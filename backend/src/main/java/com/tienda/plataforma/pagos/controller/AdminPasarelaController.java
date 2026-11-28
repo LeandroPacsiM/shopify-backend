@@ -22,8 +22,8 @@ import jakarta.validation.Valid;
 
 /** Admin: credenciales de pasarela de su tienda (RF-PAY-01). Sin secretos en respuestas. */
 @RestController
-@RequestMapping("/api/admin/pasarelas")
-@Tag(name = "Admin pasarelas", description = "Registro de credenciales por tienda")
+@RequestMapping("/api/tienda/pasarelas")
+@Tag(name = "Tienda pasarelas", description = "Registro de credenciales por tienda")
 public class AdminPasarelaController {
 
 	private final TiendaPasarelaService pasarelas;
@@ -47,7 +47,7 @@ public class AdminPasarelaController {
 			throw new NoAutorizadoException("sin autenticación");
 		}
 		boolean esSuper = auth.getAuthorities().stream()
-				.anyMatch(a -> a.getAuthority().equals("ROLE_super_admin"));
+				.anyMatch(a -> a.getAuthority().equals("ROLE_admin"));
 		return pasarelas.registrar(usuarioId, tiendaId(), esSuper, req);
 	}
 

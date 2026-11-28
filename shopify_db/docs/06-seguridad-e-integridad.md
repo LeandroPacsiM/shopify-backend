@@ -184,7 +184,7 @@ La unicidad de combinaciones completas de opciones, una ficha de inventario por 
 |---|---|
 | `usuarios` | `chk_totp_coherente` (V2): si `totp_habilitado = TRUE`, exige secreto y confirmación; `intentos_fallidos >= 0`. |
 | `tienda_pasarelas` | `modo` solo admite `test` o `vivo` (V10). |
-| `tienda_usuarios` | `rol_tienda` admite `store_owner`/`admin`/`operador` (V21); exactamente 1 owner por tienda (índice parcial + trigger diferido, V22). |
+| `tienda_usuarios` | `rol_tienda` admite `store_owner`/`staff` (V28 eliminó `admin`); exactamente 1 owner por tienda (índice parcial + trigger diferido, V22). |
 | `productos` | `estado` solo admite `borrador`, `activo` o `archivado`. |
 | `producto_variantes` | `precio >= 0`; `precio_comparativo >= 0` y `peso_gramos >= 0` cuando se informan. |
 | `niveles_inventario` | `disponible >= 0` y `reservado >= 0`. |

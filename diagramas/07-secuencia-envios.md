@@ -9,7 +9,7 @@ sequenceDiagram
     participant S as EnvioService
     participant D as PostgreSQL
 
-    O->>C: POST /api/admin/pedidos/:id/envios (líneas + cantidades)
+    O->>C: POST /api/tienda/pedidos/:id/envios (líneas + cantidades)
     C->>S: valida misma tienda y pedido pagado/en_preparación; suma por línea ≤ comprado (lock)
     S->>D: TX: envío + items (UNIQUE envío/línea V6) + consume reserva a salida + historial pedido
     C-->>O: 201 envío con tracking

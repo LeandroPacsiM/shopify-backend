@@ -12,4 +12,6 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
 	Optional<Cliente> findByTiendaIdAndEmail(Long tiendaId, String email);
 
 	List<Cliente> findByTiendaId(Long tiendaId);
+
+	List<Cliente> findByTiendaIdOrderByCreadoEnDesc(Long tiendaId);
 }

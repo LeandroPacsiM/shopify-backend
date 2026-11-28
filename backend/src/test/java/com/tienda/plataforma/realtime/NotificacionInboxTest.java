@@ -56,8 +56,8 @@ class NotificacionInboxTest {
 	void fixtures() {
 		tiendaA = nuevaTienda("nbx-a-");
 		tiendaB = nuevaTienda("nbx-b-");
-		jwtA = jwtAdmin(tiendaA);
-		jwtB = jwtAdmin(tiendaB);
+		jwtA = jwtOwner(tiendaA);
+		jwtB = jwtOwner(tiendaB);
 
 		avisoA = notificaciones.notificar(tiendaA.getId(), NotificacionService.NUEVO_PEDIDO,
 				Map.of("pedidoId", 1, "numero", "NBX-1")).id();
@@ -69,20 +69,20 @@ class NotificacionInboxTest {
 
 	@Test
 	void bandejaAisladaPorTienda() throws Exception {
-		mvc.perform(get("/api/admin/notificaciones")
+		mvc.perform(get("/api/tienda/notificaciones")
 				.header("Authorization", "Bearer " + jwtA)
 				.header("X-Tienda-Slug", tiendaA.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.totalElements").value(2))
 				.andExpect(jsonPath("$.content.length()").value(2));
 
-		mvc.perform(get("/api/admin/notificaciones")
+		mvc.perform(get("/api/tienda/notificaciones")
 				.header("Authorization", "Bearer " + jwtB)
 				.header("X-Tienda-Slug", tiendaB.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.totalElements").value(1));
 
-		mvc.perform(get("/api/admin/notificaciones")
+		mvc.perform(get("/api/tienda/notificaciones")
 				.param("page", "1").param("size", "1")
 				.header("Authorization", "Bearer " + jwtA)
 				.header("X-Tienda-Slug", tiendaA.getSlug()))
@@ -94,19 +94,19 @@ class NotificacionInboxTest {
 
 	@Test
 	void leerDescuentaBadge() throws Exception {
-		mvc.perform(get("/api/admin/notificaciones/no-leidas")
+		mvc.perform(get("/api/tienda/notificaciones/no-leidas")
 				.header("Authorization", "Bearer " + jwtA)
 				.header("X-Tienda-Slug", tiendaA.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.noLeidas").value(2));
 
-		mvc.perform(patch("/api/admin/notificaciones/{id}/leer", avisoA)
+		mvc.perform(patch("/api/tienda/notificaciones/{id}/leer", avisoA)
 				.header("Authorization", "Bearer " + jwtA)
 				.header("X-Tienda-Slug", tiendaA.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(avisoA));
 
-		mvc.perform(get("/api/admin/notificaciones/no-leidas")
+		mvc.perform(get("/api/tienda/notificaciones/no-leidas")
 				.header("Authorization", "Bearer " + jwtA)
 				.header("X-Tienda-Slug", tiendaA.getSlug()))
 				.andExpect(status().isOk())
@@ -115,12 +115,12 @@ class NotificacionInboxTest {
 
 	@Test
 	void avisoAjenoNoExiste() throws Exception {
-		mvc.perform(patch("/api/admin/notificaciones/{id}/leer", avisoA)
+		mvc.perform(patch("/api/tienda/notificaciones/{id}/leer", avisoA)
 				.header("Authorization", "Bearer " + jwtB)
 				.header("X-Tienda-Slug", tiendaB.getSlug()))
 				.andExpect(status().isNotFound());
 
-		mvc.perform(get("/api/admin/notificaciones")
+		mvc.perform(get("/api/tienda/notificaciones")
 				.header("Authorization", "Bearer " + jwtA)
 				.header("X-Tienda-Slug", tiendaB.getSlug()))
 				.andExpect(status().isForbidden());
@@ -135,19 +135,19 @@ class NotificacionInboxTest {
 		return tiendas.save(tienda);
 	}
 
-	private String jwtAdmin(Tienda tienda) {
-		Usuario admin = new Usuario();
-		admin.setEmail("nb-" + UUID.randomUUID() + "@example.com");
-		admin.setPasswordHash("x");
-		admin.setActivo(true);
-		admin.setEmailVerificado(true);
-		admin.setIntentosFallidos(0);
-		usuarios.save(admin);
+	private String jwtOwner(Tienda tienda) {
+		Usuario owner = new Usuario();
+		owner.setEmail("nb-" + UUID.randomUUID() + "@example.com");
+		owner.setPasswordHash("x");
+		owner.setActivo(true);
+		owner.setEmailVerificado(true);
+		owner.setIntentosFallidos(0);
+		usuarios.save(owner);
 		TiendaUsuario vinculo = new TiendaUsuario();
 		vinculo.setTienda(tienda);
-		vinculo.setUsuario(admin);
-		vinculo.setRolTienda(TiendaUsuario.ADMIN);
+		vinculo.setUsuario(owner);
+		vinculo.setRolTienda(TiendaUsuario.STORE_OWNER);
 		tiendaUsuarios.save(vinculo);
-		return jwtService.acceso(admin.getId(), List.of("admin"));
+		return jwtService.acceso(owner.getId(), List.of());
 	}
 }

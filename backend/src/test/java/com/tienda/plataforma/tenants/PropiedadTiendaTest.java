@@ -32,7 +32,7 @@ import com.tienda.plataforma.tenants.service.TiendaPropiedadService;
 
 /**
  * Propiedad única (ADR-016, plan v5): transferencia atómica, confirmación
- * SUPER_ADMIN y concurrencia real sobre owners (condición 2 de ejecución).
+ * ADMIN (plataforma) y concurrencia real sobre owners (condición 2 de ejecución).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -55,13 +55,12 @@ class PropiedadTiendaTest {
 
 	Tienda tienda;
 	Usuario owner;
-	Usuario admin;
-	Usuario operador;
+	Usuario staff;
 	Usuario externo;
-	Usuario superAdmin;
+	Usuario adminPlataforma;
 	String jwtOwner;
-	String jwtAdmin;
-	String jwtSuper;
+	String jwtStaff;
+	String jwtPlataforma;
 
 	@BeforeEach
 	void fixtures() {
@@ -73,37 +72,36 @@ class PropiedadTiendaTest {
 		tiendas.save(tienda);
 
 		owner = vincular("owo-" + tag, TiendaUsuario.STORE_OWNER);
-		admin = vincular("owa-" + tag, TiendaUsuario.ADMIN);
-		operador = vincular("owo2-" + tag, TiendaUsuario.OPERADOR);
+		staff = vincular("owo2-" + tag, TiendaUsuario.STAFF);
 		externo = nuevoUsuario("owe-" + tag);
-		superAdmin = nuevoUsuario("ows-" + tag);
-		jwtOwner = jwtService.acceso(owner.getId(), List.of("admin"));
-		jwtAdmin = jwtService.acceso(admin.getId(), List.of("admin"));
+		adminPlataforma = nuevoUsuario("ows-" + tag);
+		jwtOwner = jwtService.acceso(owner.getId(), List.of());
+		jwtStaff = jwtService.acceso(staff.getId(), List.of());
 		// El claim manda en el JWT (sin fila en usuario_roles).
-		jwtSuper = jwtService.acceso(superAdmin.getId(), List.of("super_admin"));
+		jwtPlataforma = jwtService.acceso(adminPlataforma.getId(), List.of("admin"));
 	}
 
 	@Test
 	void transferirIntercambiaOwnerAtomico() throws Exception {
-		mvc.perform(patch("/api/admin/tienda/propietario")
+		mvc.perform(patch("/api/tienda/tienda/propietario")
 				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"nuevoOwnerId\":" + admin.getId() + "}"))
+				.content("{\"nuevoOwnerId\":" + staff.getId() + "}"))
 				.andExpect(status().isNoContent());
 
-		assertEquals(TiendaUsuario.ADMIN, rolDe(owner));
-		assertEquals(TiendaUsuario.STORE_OWNER, rolDe(admin));
+		assertEquals(TiendaUsuario.STAFF, rolDe(owner));
+		assertEquals(TiendaUsuario.STORE_OWNER, rolDe(staff));
 		assertEquals(1, ownersDe());
 	}
 
 	@Test
 	void soloOwnerTransfiere() throws Exception {
-		mvc.perform(patch("/api/admin/tienda/propietario")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(patch("/api/tienda/tienda/propietario")
+				.header("Authorization", "Bearer " + jwtStaff)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"nuevoOwnerId\":" + operador.getId() + "}"))
+				.content("{\"nuevoOwnerId\":" + staff.getId() + "}"))
 				.andExpect(status().isForbidden());
 
 		assertThrows(com.tienda.plataforma.shared.exception.SolicitudInvalidaException.class,
@@ -115,12 +113,12 @@ class PropiedadTiendaTest {
 
 	@Test
 	void ownerUnicoNoSeDegradaNiSeRevocaNiSeCreaDirecto() throws Exception {
-		String base = "/api/admin/usuarios";
+		String base = "/api/tienda/usuarios";
 		mvc.perform(patch(base + "/{id}/rol", owner.getId())
 				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"rol\":\"admin\"}"))
+				.content("{\"rol\":\"staff\"}"))
 				.andExpect(status().isConflict());
 		mvc.perform(delete(base + "/{id}", owner.getId())
 				.header("Authorization", "Bearer " + jwtOwner)
@@ -136,8 +134,8 @@ class PropiedadTiendaTest {
 	}
 
 	@Test
-	void superAdminConfirmaOwnerDeTiendaSinOwner() throws Exception {
-		// Tienda existente sin owner (estado F1/F2): solo SUPER_ADMIN confirma.
+	void plataformaConfirmaOwnerDeTiendaSinOwner() throws Exception {
+		// Tienda existente sin owner (estado F1/F2): solo ADMIN confirma.
 		Tienda vieja = new Tienda();
 		String tag = UUID.randomUUID().toString().substring(0, 8);
 		vieja.setNombre("OLD-" + tag);
@@ -148,11 +146,11 @@ class PropiedadTiendaTest {
 		TiendaUsuario v = new TiendaUsuario();
 		v.setTienda(vieja);
 		v.setUsuario(candidato);
-		v.setRolTienda(TiendaUsuario.ADMIN);
+		v.setRolTienda(TiendaUsuario.STAFF);
 		vinculos.save(v);
 
 		mvc.perform(patch("/api/ops/tiendas/{id}/propietario", vieja.getId())
-				.header("Authorization", "Bearer " + jwtSuper)
+				.header("Authorization", "Bearer " + jwtPlataforma)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"usuarioId\":" + candidato.getId() + "}"))
 				.andExpect(status().isOk())
@@ -164,14 +162,14 @@ class PropiedadTiendaTest {
 
 		// Con owner ya confirmado: 409 (usar transferencia).
 		mvc.perform(patch("/api/ops/tiendas/{id}/propietario", vieja.getId())
-				.header("Authorization", "Bearer " + jwtSuper)
+				.header("Authorization", "Bearer " + jwtPlataforma)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"usuarioId\":" + candidato.getId() + "}"))
 				.andExpect(status().isConflict());
 
-		// No super_admin: falso 404.
+		// No plataforma: falso 404.
 		mvc.perform(patch("/api/ops/tiendas/{id}/propietario", vieja.getId())
-				.header("Authorization", "Bearer " + jwtAdmin)
+				.header("Authorization", "Bearer " + jwtStaff)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"usuarioId\":" + candidato.getId() + "}"))
 				.andExpect(status().isNotFound());

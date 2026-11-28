@@ -20,7 +20,7 @@ flowchart LR
 
 El WS es efímero: si el staff está offline pierde el aviso. Cada evento se
 guarda además en `notificaciones` (fuente) en la misma transacción del flujo,
-como la auditoría. La bandeja (`GET /api/admin/notificaciones`,
-`GET /api/admin/notificaciones/no-leidas`, `PATCH .../{id}/leer`) lee esa
+como la auditoría. La bandeja (`GET /api/tienda/notificaciones`,
+`GET /api/tienda/notificaciones/no-leidas`, `PATCH .../{id}/leer`) lee esa
 tabla, aislada por tienda (aviso ajeno = 404). El mensaje WS lleva el `id`
 de la fila para correlacionar.

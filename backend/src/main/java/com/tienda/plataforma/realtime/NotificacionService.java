@@ -31,6 +31,8 @@ public class NotificacionService {
 	public static final String PEDIDO_CANCELADO = "pedido_cancelado";
 	public static final String PEDIDO_ENTREGADO = "pedido_entregado";
 	public static final String STOCK_BAJO = "stock_bajo";
+	public static final String INVITACION_ENVIADA = "invitacion_enviada";
+	public static final String INVITACION_ACEPTADA = "invitacion_aceptada";
 	/** Avisos leídos con más que esto se purgan (los no leídos quedan). */
 	public static final Duration PURGA_GRACIA = Duration.ofDays(90);
 

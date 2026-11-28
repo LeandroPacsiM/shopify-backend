@@ -11,7 +11,7 @@
 Prioridades inmediatas:
 
 1. Rotar/revocar la credencial con formato de API key encontrada en `opencode.json:8` si es válida. No se reproduce su valor en este informe.
-2. Cerrar `/api/admin` por rol y hacer que `super_admin` opere exclusivamente por la superficie de Ops.
+2. Cerrar `/api/tienda` por rol y hacer que `super_admin` opere exclusivamente por la superficie de Ops.
 3. Hacer que el modo de prueba sea imposible de eludir con llaves Stripe reales y autenticar el webhook de tracking.
 4. Corregir lockout/revocación de sesiones, bypass de tienda congelada y condiciones de sobrepago/reembolso.
 5. Completar los endpoints storefront y el SPA antes de presentar el recorrido de compra.
@@ -31,7 +31,7 @@ En las citas Java se omite por brevedad el prefijo común `backend/src/main/java
 | Hallazgo | Estado | Resultado |
 |---|---|---|
 | La BD demo tiene 0 FKs aunque las migraciones las definen | **Refutado para la BD local consultada** | `shopify_db_demo` devolvió **84 FKs, 0 sin validar**; 59 tablas base públicas en total, incluyendo `flyway_schema_history` (58 tablas de aplicación). Flyway muestra V1–V18 y `R__roles_base`, todas exitosas. Si el hallazgo corresponde a otra conexión, esa instancia aún debe identificarse y consultarse. |
-| GET de productos storefront está en Postman pero no en backend | **Confirmado** | La colección define `GET /api/storefront/{{tiendaSlug}}/productos` y detalle por slug (`postman/coleccion.json:133-153`); `StorefrontController.java:25-60` no tiene esos handlers. El listado disponible está bajo `/api/admin/productos` (`AdminCatalogoController.java:37-40`), que no sustituye la API storefront. |
+| GET de productos storefront está en Postman pero no en backend | **Confirmado** | La colección define `GET /api/storefront/{{tiendaSlug}}/productos` y detalle por slug (`postman/coleccion.json:133-153`); `StorefrontController.java:25-60` no tiene esos handlers. El listado disponible está bajo `/api/tienda/productos` (`AdminCatalogoController.java:37-40`), que no sustituye la API storefront. |
 | El auto-guardado del token falla en Postman | **Parcial / no reproducido** | En `coleccion.json:96-104,111-120` sí hay scripts que guardan `accessToken` como variable de colección. Pero el login de ejemplo usa un TOTP fijo (`coleccion.json:89-95`) que normalmente no coincidirá con el código actual de una cuenta; ante respuesta de error, el script no comprueba status ni presencia del token. Además, el request YAML local de refresh no contiene script (`postman/Plataforma Tiendas (local)/Auth/refresh (usa cookie).request.yaml:1-4`), aunque ese directorio está ignorado/no es la colección entregable (`.gitignore:20-25`). Hace falta reproducir en Postman con TOTP válido y saber qué colección se está ejecutando. |
 
 ### Evidencia de la BD local
@@ -74,8 +74,8 @@ ORDER BY installed_rank;
 
 Consecuencias:
 
-- Un JWT de cliente vinculado puede leer/operar endpoints `/api/admin/**` de su tienda, según cada controlador.
-- `super_admin` es aceptado por `TenantFilter` como miembro universal y puede llegar a rutas internas de `/api/admin`, aunque V12 prohíbe usar ese rol como pase a dichas superficies (`V12__roles_por_tienda.sql:5-11`; `10-requerimientos.md:79-85`).
+- Un JWT de cliente vinculado puede leer/operar endpoints `/api/tienda/**` de su tienda, según cada controlador.
+- `super_admin` es aceptado por `TenantFilter` como miembro universal y puede llegar a rutas internas de `/api/tienda`, aunque V12 prohíbe usar ese rol como pase a dichas superficies (`V12__roles_por_tienda.sql:5-11`; `10-requerimientos.md:79-85`).
 - `AdminUsuarioController.java:35-43` no valida que el actor sea admin. `AuthService.resetTotpPorAdmin` comprueba que **el usuario objetivo** pertenezca a la tienda (`AuthService.java:397-405`), no que el actor tenga rol administrativo.
 
 Es un bloqueo antes de publicar: proteger rutas por `admin`/`operador` en servidor, separar explícitamente `super_admin` hacia Ops y agregar pruebas negativas con JWT de cliente y de superadmin para cada controlador administrativo.
@@ -120,7 +120,7 @@ Además, `TenantFilter` valida el slug del header, pero `StorefrontController` p
 
 **Severidad: alta | Estado: confirmado estáticamente.**
 
-El reset está bajo `/api/admin/usuarios`, pero el controlador solo calcula si el actor es superadmin y llama al servicio; el servicio, cuando no es superadmin, verifica vínculo del **objetivo** a la tienda, no el rol del actor (`AdminUsuarioController.java:35-43`, `AuthService.java:393-417`). Con el bypass de RBAC, un cliente puede resetear TOTP de otra persona de su tienda.
+El reset está bajo `/api/tienda/usuarios`, pero el controlador solo calcula si el actor es superadmin y llama al servicio; el servicio, cuando no es superadmin, verifica vínculo del **objetivo** a la tienda, no el rol del actor (`AdminUsuarioController.java:35-43`, `AuthService.java:393-417`). Con el bypass de RBAC, un cliente puede resetear TOTP de otra persona de su tienda.
 
 El reset limpia secreto/backup codes pero no revoca sesiones existentes (`AuthService.java:408-417`). `refresh` comprueba vigencia de sesión, pero no exige que TOTP siga habilitado (`AuthService.java:247-265`). Un refresh previamente emitido puede seguir renovando acceso después del reset, en contra del requisito de re-enrolamiento.
 
@@ -186,7 +186,7 @@ V17 añade email, teléfono y notas a `checkout_sesiones` y el servicio las escr
 
 **Severidad: media/alta para el SPA | Estado: confirmado estáticamente.**
 
-`SecurityConfig` solo registra CORS para `/api/**` (`SecurityConfig.java:52-63`), pero login, refresh y logout están en `/auth/**` (`AuthController.java:38-41,68-100`). El SPA local se configura como `http://localhost:5173` (`application-local.properties:15-16`), así que el navegador no tiene CORS configurado para iniciar/renovar sesión. `SeguridadWebTest.java:50-62` prueba únicamente `/api/admin`, no `/auth`. Además, logout revoca el refresh en servidor pero no envía cookie expirada (`AuthController.java:94-100`); el cookie es HttpOnly y usa `Secure` por perfil/SameSite=Lax (`:130-140`).
+`SecurityConfig` solo registra CORS para `/api/**` (`SecurityConfig.java:52-63`), pero login, refresh y logout están en `/auth/**` (`AuthController.java:38-41,68-100`). El SPA local se configura como `http://localhost:5173` (`application-local.properties:15-16`), así que el navegador no tiene CORS configurado para iniciar/renovar sesión. `SeguridadWebTest.java:50-62` prueba únicamente `/api/tienda`, no `/auth`. Además, logout revoca el refresh en servidor pero no envía cookie expirada (`AuthController.java:94-100`); el cookie es HttpOnly y usa `Secure` por perfil/SameSite=Lax (`:130-140`).
 
 ### AUTH-04 — Los correos en modo log contienen los códigos de un solo uso
 
@@ -242,7 +242,7 @@ No se afirma que la conexión de producción falle: no hay entorno de producció
 ## Orden recomendado de corrección
 
 1. Revocar la credencial de `opencode.json` si es real; sustituirla por configuración fuera del repo.
-2. Cerrar RBAC y tenant: bloquear `/api/admin` a clientes; negar admin/storefront/checkout a `super_admin`; validar rol del actor al resetear TOTP; unificar tenant de header/path y hacer obligatoria la política de tienda congelada.
+2. Cerrar RBAC y tenant: bloquear `/api/tienda` a clientes; negar admin/storefront/checkout a `super_admin`; validar rol del actor al resetear TOTP; unificar tenant de header/path y hacer obligatoria la política de tienda congelada.
 3. Enforzar test-only por prefijo/llave para Stripe de tienda y plataforma; no exponer `MockAdapter`/webhooks de prueba fuera del perfil permitido.
 4. Autenticar tracking; hacer lockout y revocación durables; invalidar refresh tras reset de TOTP.
 5. Arreglar saldos de intents/refunds, idempotencia y estados: no marcar reembolsado antes del webhook; reembolsar cuando se cancela pedido pagado; reconciliar stock en despacho/entrega.

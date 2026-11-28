@@ -28,7 +28,7 @@ import jakarta.servlet.http.HttpServletResponse;
 public class TenantFilter extends OncePerRequestFilter {
 
 	private static final String STOREFRONT = "/api/storefront";
-	private static final String FACTURACION = "/api/admin/facturacion";
+	private static final String FACTURACION = "/api/tienda/facturacion";
 
 	private final TiendaRepository tiendas;
 	private final TiendaUsuarioRepository tiendaUsuarios;
@@ -94,7 +94,7 @@ public class TenantFilter extends OncePerRequestFilter {
 	}
 
 	private boolean requiereTenant(String ruta) {
-		return dentroDe(ruta, "/api/admin") || dentroDe(ruta, "/api/checkout")
+		return dentroDe(ruta, "/api/tienda") || dentroDe(ruta, "/api/checkout")
 				|| dentroDe(ruta, STOREFRONT);
 	}
 
@@ -112,7 +112,7 @@ public class TenantFilter extends OncePerRequestFilter {
 			return false;
 		}
 		boolean global = auth.getAuthorities().stream()
-				.anyMatch(a -> "ROLE_super_admin".equals(a.getAuthority()));
+				.anyMatch(a -> "ROLE_admin".equals(a.getAuthority()));
 		return global || tiendaUsuarios.findByTiendaIdAndUsuarioId(tienda.getId(), usuarioId).isPresent();
 	}
 
@@ -128,11 +128,16 @@ public class TenantFilter extends OncePerRequestFilter {
 		String prefijo = STOREFRONT + "/" + slug;
 		String recurso = ruta.substring(prefijo.length());
 		boolean carrito = recurso.equals("/carrito") || recurso.startsWith("/carrito/");
+		// Tracking propio (Fase 3): POST público, sin auth, por slug.
+		boolean visita = HttpMethod.POST.matches(metodo) && recurso.equals("/visita");
 		boolean catalogo = HttpMethod.GET.matches(metodo)
-				&& (recurso.equals("/productos") || recurso.startsWith("/productos/")
+				&& (recurso.equals("/tienda") || recurso.equals("/productos")
+						|| recurso.startsWith("/productos/")
+						|| recurso.startsWith("/imagenes/")
+						|| recurso.startsWith("/tema/imagenes/")
 						|| recurso.equals("/colecciones") || recurso.startsWith("/colecciones/")
-						|| recurso.equals("/etiquetas"));
-		return carrito || catalogo;
+						|| recurso.equals("/etiquetas") || recurso.equals("/envios"));
+		return carrito || catalogo || visita;
 	}
 
 	private String slugStorefront(String ruta) {

@@ -27,8 +27,8 @@ import jakarta.validation.Valid;
 
 /** Admin de tienda: cupones (RF-DISC, RF-ADMIN-03). */
 @RestController
-@RequestMapping("/api/admin/cupones")
-@Tag(name = "Admin cupones", description = "Descuentos de la tienda")
+@RequestMapping("/api/tienda/cupones")
+@Tag(name = "Tienda cupones", description = "Descuentos de la tienda")
 public class AdminDescuentoController {
 
 	private static final Set<String> TIPOS = Set.of(

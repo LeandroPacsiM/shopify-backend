@@ -27,14 +27,15 @@ class ClienteFlagOffTest {
 	@Test
 	void endpointsCustomerInertesConFlagOff() throws Exception {
 		String tag = UUID.randomUUID().toString().substring(0, 8);
-		mvc.perform(post("/auth/cliente/solicitar")
+		mvc.perform(post("/auth/cliente/registro")
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"tiendaSlug\":\"x\",\"email\":\"a-" + tag + "@example.com\"}"))
+				.content("{\"tiendaSlug\":\"x\",\"nombre\":\"N\",\"email\":\"a-" + tag
+						+ "@example.com\",\"password\":\"secreta01\"}"))
 				.andExpect(status().isNotFound());
-		mvc.perform(post("/auth/cliente/verificar")
+		mvc.perform(post("/auth/cliente/login")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"tiendaSlug\":\"x\",\"email\":\"a-" + tag
-						+ "@example.com\",\"codigo\":\"123456\"}"))
+						+ "@example.com\",\"password\":\"secreta01\"}"))
 				.andExpect(status().isNotFound());
 	}
 }

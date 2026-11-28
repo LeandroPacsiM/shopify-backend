@@ -118,7 +118,7 @@ public class CheckoutService {
 				throw new NoEncontradoException("carrito");
 			}
 			if (!l.getVariante().comprable()) {
-				throw new ConflictoException("variante no comprable: " + l.getVariante().getSku());
+				throw new ConflictoException("variante no comprable: " + l.getVariante().skuVigente());
 			}
 		}
 
@@ -138,7 +138,7 @@ public class CheckoutService {
 		}
 
 		BigDecimal subtotal = lineas.stream()
-				.map(l -> l.getVariante().getPrecio().multiply(BigDecimal.valueOf(l.getCantidad())))
+				.map(l -> l.getVariante().precioVigente().multiply(BigDecimal.valueOf(l.getCantidad())))
 				.reduce(BigDecimal.ZERO, BigDecimal::add);
 
 		List<Descuento> descuentosAplicados = List.of();
@@ -154,8 +154,7 @@ public class CheckoutService {
 		}
 
 		BigDecimal base = subtotal.subtract(montoDescuento);
-		List<TasaImpuesto> tasasTienda = tasas.findByTiendaIdAndActivoTrue(tienda.getId());
-		BigDecimal tasaPct = tasasTienda.isEmpty() ? BigDecimal.ZERO : tasasTienda.get(0).getPorcentaje();
+		BigDecimal tasaPct = tasaParaDestino(tienda.getId(), envio);
 		BigDecimal impuesto = base.multiply(tasaPct).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 		BigDecimal envioTotal = descuentosAplicados.stream()
 				.anyMatch(d -> Descuento.ENVIO_GRATIS.equals(d.getTipo())) ? BigDecimal.ZERO
@@ -191,7 +190,7 @@ public class CheckoutService {
 
 		// Actualiza precios del carrito a los vigentes (el pedido usará estos).
 		for (CarritoItem l : lineas) {
-			l.setPrecioUnitario(l.getVariante().getPrecio());
+			l.setPrecioUnitario(l.getVariante().precioVigente());
 			items.save(l);
 		}
 		return new CheckoutResponse(checkout.getId(), checkout.getEstado(), checkout.getSubtotal(),
@@ -280,7 +279,7 @@ public class CheckoutService {
 					.filter(l -> prodIds.contains(l.getVariante().getProducto().getId())
 							|| coleccionProductos.findByProductoId(l.getVariante().getProducto().getId()).stream()
 									.anyMatch(cp -> coleIds.contains(cp.getColeccion().getId())))
-					.map(l -> l.getVariante().getPrecio().multiply(BigDecimal.valueOf(l.getCantidad())))
+					.map(l -> l.getVariante().precioVigente().multiply(BigDecimal.valueOf(l.getCantidad())))
 					.reduce(BigDecimal.ZERO, BigDecimal::add);
 			if (elegible.signum() <= 0) {
 				throw new ConflictoException("descuento no aplica al carrito");
@@ -297,5 +296,63 @@ public class CheckoutService {
 
 	private BigDecimal escala(BigDecimal valor) {
 		return valor.setScale(2, RoundingMode.HALF_UP);
+	}
+
+	/**
+	 * Tasa para el destino del envío (decisión 2026-11-09, Fase 2 Nivel 2):
+	 * departamento exacto → país → primera activa → 0% (sin tasa = sin IGV).
+	 * Case-insensitive; espacios en blanco no cuentan como destino.
+	 * Público para el test de resolución (mismo criterio que `confirmar`
+	 * congela en `pedido_impuestos`).
+	 */
+	public BigDecimal tasaParaDestino(Long tiendaId, com.tienda.plataforma.tenants.entity.Direccion destino) {
+		List<TasaImpuesto> vivas = tasas.findByTiendaIdAndActivoTrue(tiendaId);
+		if (vivas.isEmpty()) {
+			return BigDecimal.ZERO;
+		}
+		String depto = destino == null ? null : texto(destino.getDepartamento());
+		String pais = destino == null ? null : texto(destino.getPais());
+		if (depto != null) {
+			String nd = normalizar(depto);
+			for (TasaImpuesto t : vivas) {
+				if (t.getDepartamento() != null && coincide(nd, normalizar(t.getDepartamento()))) {
+					return t.getPorcentaje();
+				}
+			}
+		}
+		if (pais != null) {
+			String np = normalizar(pais);
+			for (TasaImpuesto t : vivas) {
+				if (t.getDepartamento() == null && t.getPais() != null
+						&& coincide(np, normalizar(t.getPais()))) {
+					return t.getPorcentaje();
+				}
+			}
+		}
+		return vivas.get(0).getPorcentaje();
+	}
+
+	/**
+	 * Dos ámbitos coinciden si son iguales o uno contiene al otro (tras
+	 * normalizar): cubre código vs nombre ("PE" frente a "Perú") y
+	 * mayúsculas/acentos. El departamento exacto sigue teniendo prioridad
+	 * sobre el país por el orden de búsqueda.
+	 */
+	private static boolean coincide(String a, String b) {
+		return a.equals(b) || a.startsWith(b) || b.startsWith(a);
+	}
+
+	private static String normalizar(String valor) {
+		String sinAcentos = java.text.Normalizer.normalize(valor, java.text.Normalizer.Form.NFD)
+				.replaceAll("\\p{M}", "");
+		return sinAcentos.toLowerCase(java.util.Locale.ROOT).trim();
+	}
+
+	private static String texto(String valor) {
+		if (valor == null) {
+			return null;
+		}
+		String limpio = valor.trim();
+		return limpio.isEmpty() ? null : limpio;
 	}
 }

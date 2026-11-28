@@ -8,12 +8,12 @@ sequenceDiagram
     participant W as Stripe (V19)
     participant D as PostgreSQL
 
-    A->>C: POST /api/admin/facturacion/suscribir (plan)
+    A->>C: POST /api/tienda/facturacion/suscribir (plan)
     C->>S: suscribir() → pendiente (una por tienda)
     Note over S,W: V19 crea customer + subscription con price
     W->>S: POST /api/webhooks/facturacion (firma + event-id)
     S->>D: TX: dedup + activa + periodo_fin + descongela
-    A->>C: GET /api/admin/facturacion (plan, estado, periodo)
+    A->>C: GET /api/tienda/facturacion (plan, estado, periodo)
 ```
 
 ```mermaid

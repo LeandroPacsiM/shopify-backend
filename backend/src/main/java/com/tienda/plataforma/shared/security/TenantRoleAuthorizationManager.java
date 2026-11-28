@@ -20,42 +20,21 @@ public class TenantRoleAuthorizationManager {
 		this.tiendaUsuarios = tiendaUsuarios;
 	}
 
-	/** El rol admin/operador vive en tienda_usuarios, no en el JWT global. El OWNER conserva todos los poderes de admin. */
-	public AuthorizationManager<RequestAuthorizationContext> adminOOperadorDeTienda() {
+	/** El rol staff vive en tienda_usuarios, no en el JWT global. El OWNER lo puede todo. */
+	public AuthorizationManager<RequestAuthorizationContext> staffDeTienda() {
 		return (autenticacion, contexto) -> {
-			if (escrituraAdminBloqueada(autenticacion.get(), contexto)) {
+			if (escrituraTiendaBloqueada(autenticacion.get(), contexto)) {
 				return new AuthorizationDecision(false);
 			}
 			Authentication actor = autenticacion.get();
 			Long usuarioId = usuarioId(actor);
 			Tienda tienda = TenantContext.actual();
-			if (usuarioId == null || tienda == null || esSuperAdmin(actor)) {
+			if (usuarioId == null || tienda == null || esAdmin(actor)) {
 				return new AuthorizationDecision(false);
 			}
 			boolean autorizado = tiendaUsuarios.findByTiendaIdAndUsuarioId(tienda.getId(), usuarioId)
 					.map(v -> TiendaUsuario.STORE_OWNER.equals(v.getRolTienda())
-							|| TiendaUsuario.ADMIN.equals(v.getRolTienda())
-							|| TiendaUsuario.OPERADOR.equals(v.getRolTienda()))
-					.orElse(false);
-			return new AuthorizationDecision(autorizado);
-		};
-	}
-
-	/** Acciones reservadas al admin (y al OWNER, que lo incluye todo), por ejemplo resetear el 2FA. */
-	public AuthorizationManager<RequestAuthorizationContext> adminDeTienda() {
-		return (autenticacion, contexto) -> {
-			if (escrituraAdminBloqueada(autenticacion.get(), contexto)) {
-				return new AuthorizationDecision(false);
-			}
-			Authentication actor = autenticacion.get();
-			Long usuarioId = usuarioId(actor);
-			Tienda tienda = TenantContext.actual();
-			if (usuarioId == null || tienda == null || esSuperAdmin(actor)) {
-				return new AuthorizationDecision(false);
-			}
-			boolean autorizado = tiendaUsuarios.findByTiendaIdAndUsuarioId(tienda.getId(), usuarioId)
-					.map(v -> TiendaUsuario.STORE_OWNER.equals(v.getRolTienda())
-							|| TiendaUsuario.ADMIN.equals(v.getRolTienda()))
+							|| TiendaUsuario.STAFF.equals(v.getRolTienda()))
 					.orElse(false);
 			return new AuthorizationDecision(autorizado);
 		};
@@ -64,13 +43,13 @@ public class TenantRoleAuthorizationManager {
 	/** Acciones reservadas al STORE_OWNER, p. ej. transferir la propiedad. */
 	public AuthorizationManager<RequestAuthorizationContext> ownerDeTienda() {
 		return (autenticacion, contexto) -> {
-			if (escrituraAdminBloqueada(autenticacion.get(), contexto)) {
+			if (escrituraTiendaBloqueada(autenticacion.get(), contexto)) {
 				return new AuthorizationDecision(false);
 			}
 			Authentication actor = autenticacion.get();
 			Long usuarioId = usuarioId(actor);
 			Tienda tienda = TenantContext.actual();
-			if (usuarioId == null || tienda == null || esSuperAdmin(actor)) {
+			if (usuarioId == null || tienda == null || esAdmin(actor)) {
 				return new AuthorizationDecision(false);
 			}
 			boolean autorizado = tiendaUsuarios.findByTiendaIdAndUsuarioId(tienda.getId(), usuarioId)
@@ -108,12 +87,12 @@ public class TenantRoleAuthorizationManager {
 
 	/**
 	 * Deny-list ADR-017: la sesión limitada pre-2FA (`MFA_PENDIENTE`) solo
-	 * lee. Toda escritura bajo `/api/admin/**` exige JWT completo.
+	 * lee. Toda escritura bajo `/api/tienda/**` exige JWT completo.
 	 * GET/HEAD/OPTIONS pasan (lectura, catálogo, preflight CORS). Las rutas
-	 * fuera de `/api/admin` no cambian (`/auth/tiendas`, enrolar TOTP y
+	 * fuera de `/api/tienda` no cambian (`/auth/tiendas`, enrolar TOTP y
 	 * refresh/logout siguen abiertos a la limitada).
 	 */
-	private boolean escrituraAdminBloqueada(Authentication actor,
+	private boolean escrituraTiendaBloqueada(Authentication actor,
 			RequestAuthorizationContext contexto) {
 		if (!tieneAutoridad(actor, JwtService.AUTORIDAD_MFA_PENDIENTE)) {
 			return false;
@@ -124,11 +103,11 @@ public class TenantRoleAuthorizationManager {
 			return false;
 		}
 		String ruta = contexto.getRequest().getRequestURI();
-		return ruta.equals("/api/admin") || ruta.startsWith("/api/admin/");
+		return ruta.equals("/api/tienda") || ruta.startsWith("/api/tienda/");
 	}
 
-	private boolean esSuperAdmin(Authentication actor) {
-		return tieneAutoridad(actor, "ROLE_super_admin");
+	private boolean esAdmin(Authentication actor) {
+		return tieneAutoridad(actor, "ROLE_admin");
 	}
 
 	private boolean tieneAutoridad(Authentication actor, String autoridad) {

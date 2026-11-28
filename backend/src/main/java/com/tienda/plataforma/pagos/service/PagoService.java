@@ -184,6 +184,37 @@ public class PagoService {
 	}
 
 	/**
+	 * Pago simulado de la confirmación del checkout (modo demo, decisión
+	 * 2026-11-26): aprueba al instante vía la pasarela global `mock` (creada
+	 * idempotentemente) SIN exigir `tienda_pasarela` — es la pasarela de
+	 * demostración de la plataforma, no una pasarela del merchant, y no mueve
+	 * dinero. Se une a la transacción de `confirmar`; el UNIQUE
+	 * (pasarela, transacción) y la referencia `confirmar:{checkoutId}` hacen
+	 * el registro deduplicable.
+	 */
+	@Transactional
+	public void registrarPagoSimulado(Pedido pedido, Long checkoutId) {
+		PasarelaPago demo = pasarelas.findByCodigo("mock").orElseGet(() -> {
+			PasarelaPago nueva = new PasarelaPago();
+			nueva.setNombre("Simulada (demo)");
+			nueva.setCodigo("mock");
+			nueva.setDescripcion("Pasarela de demostración de la plataforma: aprueba sin cobro real");
+			return pasarelas.save(nueva);
+		});
+		Pago pago = new Pago();
+		pago.setPedido(pedido);
+		pago.setPasarela(demo);
+		pago.setEstado(Pago.APROBADO);
+		pago.setMonto(pedido.getTotal());
+		pago.setMoneda(pedido.getMoneda());
+		pago.setTransaccionExternaId("confirmar:" + checkoutId);
+		pago.setMetodo("demo");
+		pago.setPagadoEn(Instant.now());
+		pagos.save(pago);
+		registrarEvento(pago, "pago_simulado.aprobado", null, Pago.APROBADO, "confirmar:" + checkoutId);
+	}
+
+	/**
 	 * Traductor Stripe→envelope interno (cierra ADR-013). Recibe el evento
 	 * crudo tal como lo manda Stripe (`Stripe-Signature` aparte) y lo lleva
 	 * al flujo idempotente existente. Tipos desconocidos se ignoran con 200

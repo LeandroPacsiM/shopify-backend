@@ -10,7 +10,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** Perfil de acceso global (incluye `super_admin`). Tabla `roles`. */
+/** Perfil de acceso global (incluye `admin`, dueño de la plataforma). Tabla `roles`. */
 @Entity
 @Table(name = "roles")
 @Getter

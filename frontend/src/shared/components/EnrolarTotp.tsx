@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   confirmarEnrolamientoTotp,
@@ -9,11 +10,20 @@ import {
 import { useAuth } from '../../features/auth/AuthContext';
 
 /** Enrolamiento TOTP en línea para sesiones trial: pide password, muestra QR y confirma. */
-export default function EnrolarTotp({ email }: { email: string }) {
+export default function EnrolarTotp({
+  email,
+  onCompletado,
+}: {
+  email: string;
+  /** Si se pasa, el componente no muestra los códigos de respaldo: los entrega
+   * aquí para que el padre los muestre de forma persistente. */
+  onCompletado?: (backupCodes: string[]) => void;
+}) {
   const { refrescar } = useAuth();
   const [password, setPassword] = useState('');
   const [otpauth, setOtpauth] = useState('');
   const [codigo, setCodigo] = useState('');
+  const [backups, setBackups] = useState<string[]>([]);
   const [listo, setListo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -36,8 +46,13 @@ export default function EnrolarTotp({ email }: { email: string }) {
     setError(null);
     setCargando(true);
     try {
-      await confirmarEnrolamientoTotp(email, password, codigo);
+      const r = await confirmarEnrolamientoTotp(email, password, codigo);
       setListo(await refrescar());
+      if (onCompletado) {
+        onCompletado(r.backupCodes);
+      } else {
+        setBackups(r.backupCodes);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ese código no coincide');
     } finally {
@@ -45,7 +60,29 @@ export default function EnrolarTotp({ email }: { email: string }) {
     }
   }
 
-  if (listo) return <p className="banner banner-ok">¡Verificación activada! Ya puedes vender. 🎉</p>;
+  if (listo) {
+    if (onCompletado) {
+      return <p className="banner banner-ok">¡Verificación activada! Ya puedes usar tu cuenta.</p>;
+    }
+    return (
+      <>
+        <p className="banner banner-ok">¡Verificación activada! Ya puedes usar tu cuenta. 🎉</p>
+        <ul className="columns-2 font-mono text-[13px]">
+          {backups.map((b) => (
+            <li key={b} className="mb-1 break-inside-avoid">
+              {b}
+            </li>
+          ))}
+        </ul>
+        <Link
+          to="/login"
+          className="mt-3.5 block rounded-lg bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white"
+        >
+          Entrar a mi tienda
+        </Link>
+      </>
+    );
+  }
 
   if (!otpauth) {
     return (

@@ -12,6 +12,18 @@ Estas reglas se derivan de `database/01_esquema_shopify.sql`. Las restricciones 
 
 **Ejemplo**: Una camiseta activa puede tener una variante por talla, cada una con su propio SKU y precio. Una variante archivada lógicamente mediante `activo = FALSE` deja de ser ofrecida, aunque sus pedidos históricos se conserven.
 
+### Regla: Los cambios de la página de producto esperan a Publicar (V37, simplificada 2026-11-27)
+
+**Descripción**: Título, descripción, variantes e imágenes se editan en borrador y pasan a la tienda al publicar. Decisión 2026-11-27 (estilo Shopify): la UI ya NO expone el botón "Publicar cambios" ni los badges de pendientes — **Guardar (y cada edición: variantes, fotos, reordenar) sale VIVO al instante si el producto está Activo**; en Borrador/Archivado queda en borrador hasta que el producto se publique (el Estado dropdown arrastra todo lo pendiente). El staging (`_pub`, `publicar-cambios`) queda como maquinaria interna que el front invoca tras cada cambio.
+
+**Implementación**: `productos.titulo_pub/descripcion_pub` y `producto_variantes.(sku|precio|costo|activo)_pub` guardan lo vigente; la tienda, el carrito, el checkout y las métricas solo leen valores publicados y variantes con `estado = 'PUBLICADO'`. Las variantes nuevas nacen `BORRADOR` (no comprables) y la galería usa `estado`/`variante_pub_id`/`posicion_pub`/`eliminada`. Publicar copia borrador a publicado en una transacción.
+
+### Regla: La portada es la primera imagen de la galería (V38, implícita)
+
+**Descripción**: No existe marca de portada. La imagen principal del producto es la PRIMERA de la galería: para el borrador, la viva con menor `posicion`; para la tienda, la PUBLICADO viva con menor `posicion_pub`. Cambiar la portada = reordenar la galería (arrastrar en el admin), y el reorden espera a Publicar igual que el resto (la tienda ordena por `posicion_pub`).
+
+**Implementación**: `uq_portada_producto`, `es_portada` y `portada_pub` fueron eliminados (V38); las consultas derivan la portada con un subquery `MIN(posicion)` / `MIN(posicion_pub)`. El endpoint `PATCH /productos/{id}/imagenes/orden` exige la lista COMPLETA de imágenes vivas en el nuevo orden (sin repetidos; lista incompleta → 400) y reasigna posiciones 0..n-1. Publicar copia `posicion` → `posicion_pub`. Fuentes: help.shopify.com add-media (la primera imagen es la destacada) y shopify.dev `Product.featuredMedia` (derivado).
+
 ### Regla: La combinación de opciones debe ser completa, coherente y no ambigua
 
 **Descripción**: Las opciones se definen en `producto_opciones`, sus valores en `producto_opcion_valores` y la composición de cada variante en `variante_opcion_valores`. Una variante debe combinar únicamente valores de opciones pertenecientes a su mismo producto y no debe repetir una opción con valores distintos.
@@ -27,6 +39,12 @@ Estas reglas se derivan de `database/01_esquema_shopify.sql`. Las restricciones 
 **Implementación**: `UNIQUE (articulo_inventario_id, ubicacion_id)` impide duplicar el nivel para el mismo par. `disponible` y `reservado` deben ser mayores o iguales que cero. `controla_stock` y `requiere_envio` guían el comportamiento de venta y logística. La base no impone una sola ficha de artículo por variante porque `articulos_inventario.variante_id` no es único; si el negocio adopta esa correspondencia, debe garantizarla la aplicación.
 
 **Ejemplo**: El artículo de la variante `CAM-ROJA-M` puede tener 8 unidades disponibles en Lima y 3 en Arequipa, en dos niveles distintos. Agregar otra fila para el mismo artículo y Lima sería rechazado por el `UNIQUE`.
+
+### Regla: Una variante sin ficha de inventario está agotada (alineado con Shopify)
+
+**Descripción**: La existencia de ficha (`articulos_inventario`) es lo que activa el control de stock. Una variante publicada **sin ficha** nunca fue abastecida: es agotada (vendible 0), el carrito rechaza agregarla ("stock insuficiente: quedan 0") y el checkout la rechaza al confirmar. El único estado sin tope de venta es el opt-out explícito `controla_stock = FALSE`. Esto refleja a Shopify: una variante nueva nace trackeada con cantidad 0 ("Agotado") y solo el merchant decide dejar de trackear.
+
+**Implementación**: `StockVendibleService.vendibleDeVariante` devuelve 0 cuando no hay ficha y `MAX_VALUE` cuando `controla_stock = FALSE` (los DTOs lo exponen como `vendible: null`); `PedidoService.reservarStock` falla con conflicto si no hay ficha (defensa en profundidad); `MetricasService.stockBajo` alerta con vendible 0. Fuentes: help.shopify.com (selling-when-out-of-stock, set-up-inventory-tracking) y shopify.dev (ProductVariant: `inventory_management` + `inventory_quantity: 0` + `inventory_policy: deny` al crear).
 
 ### Regla: Reservas y movimientos de inventario son operaciones atómicas de aplicación
 

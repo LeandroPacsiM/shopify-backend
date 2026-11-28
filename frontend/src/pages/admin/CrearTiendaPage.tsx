@@ -71,7 +71,7 @@ export default function CrearTiendaPage() {
             prueba: actívala para empezar a cobrar.
           </p>
           <div className="btn-row" style={{ maxWidth: 420 }}>
-            <Link to="/admin" className="btn btn-primary" style={{ flex: 1, textAlign: 'center' }}>
+            <Link to="/tienda" className="btn btn-primary" style={{ flex: 1, textAlign: 'center' }}>
               Ir a mi panel
             </Link>
             <Link to="/tiendas" className="btn" style={{ flex: 1, textAlign: 'center' }}>

@@ -32,6 +32,7 @@ import com.tienda.plataforma.tenants.service.PrivacidadService;
 import com.tienda.plataforma.venta.dto.CrearDireccionRequest;
 import com.tienda.plataforma.venta.dto.CrearDireccionRequest.DireccionResponse;
 import com.tienda.plataforma.venta.dto.CrearResenaRequest;
+import com.tienda.plataforma.venta.dto.PedidoDetalleResponse;
 import com.tienda.plataforma.venta.dto.PedidoResponse;
 import com.tienda.plataforma.venta.dto.PerfilResponse;
 import com.tienda.plataforma.venta.dto.ActualizarPerfilRequest;
@@ -39,12 +40,17 @@ import com.tienda.plataforma.venta.dto.ResenaPropiaResponse;
 import com.tienda.plataforma.venta.dto.WishlistItemResponse;
 import com.tienda.plataforma.venta.entity.ListaDeseoItem;
 import com.tienda.plataforma.venta.entity.ListaDeseos;
+import com.tienda.plataforma.venta.entity.Pedido;
+import com.tienda.plataforma.venta.entity.PedidoDireccion;
 import com.tienda.plataforma.venta.entity.Resena;
 import com.tienda.plataforma.venta.repository.ListaDeseoItemRepository;
 import com.tienda.plataforma.venta.repository.ListaDeseosRepository;
+import com.tienda.plataforma.venta.repository.PedidoDireccionRepository;
+import com.tienda.plataforma.venta.repository.PedidoItemRepository;
 import com.tienda.plataforma.venta.repository.PedidoRepository;
 import com.tienda.plataforma.venta.repository.ResenaRepository;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
@@ -58,6 +64,8 @@ public class CuentaController {
 	private final TiendaRepository tiendas;
 	private final DireccionRepository direcciones;
 	private final PedidoRepository pedidos;
+	private final PedidoItemRepository pedidoItems;
+	private final PedidoDireccionRepository pedidoDirecciones;
 	private final ListaDeseosRepository listas;
 	private final ListaDeseoItemRepository listaItems;
 	private final ResenaRepository resenas;
@@ -65,12 +73,15 @@ public class CuentaController {
 	private final PrivacidadService privacidad;
 
 	public CuentaController(ClienteRepository clientes, TiendaRepository tiendas, DireccionRepository direcciones,
-			PedidoRepository pedidos, ListaDeseosRepository listas, ListaDeseoItemRepository listaItems,
+			PedidoRepository pedidos, PedidoItemRepository pedidoItems, PedidoDireccionRepository pedidoDirecciones,
+			ListaDeseosRepository listas, ListaDeseoItemRepository listaItems,
 			ResenaRepository resenas, ProductoRepository productos, PrivacidadService privacidad) {
 		this.clientes = clientes;
 		this.tiendas = tiendas;
 		this.direcciones = direcciones;
 		this.pedidos = pedidos;
+		this.pedidoItems = pedidoItems;
+		this.pedidoDirecciones = pedidoDirecciones;
 		this.listas = listas;
 		this.listaItems = listaItems;
 		this.resenas = resenas;
@@ -119,10 +130,37 @@ public class CuentaController {
 	@GetMapping("/pedidos")
 	public List<PedidoResponse> pedidos(@PathVariable String slug) {
 		Cliente cliente = clienteDe(slug);
-		return pedidos.findByClienteId(cliente.getId()).stream()
+		return pedidos.findByClienteIdOrderByRealizadoEnDescIdDesc(cliente.getId()).stream()
 				.filter(p -> p.getTienda().getId().equals(cliente.getTienda().getId()))
-				.map(p -> new PedidoResponse(p.getId(), p.getNumeroPedido(), p.getEstado(), p.getTotal()))
+				.map(p -> new PedidoResponse(p.getId(), p.getNumeroPedido(), p.getEstado(), p.getTotal(),
+						p.getRealizadoEn(), p.getEmailContacto(), p.getTelefonoContacto(), p.getNotasCliente()))
 				.toList();
+	}
+
+	@GetMapping("/pedidos/{id}")
+	@Operation(summary = "Detalle de un pedido propio: items, dirección y totales")
+	public PedidoDetalleResponse pedidoDetalle(@PathVariable String slug, @PathVariable Long id) {
+		Cliente cliente = clienteDe(slug);
+		Pedido pedido = pedidos.findById(id).orElseThrow(() -> new NoEncontradoException("pedido"));
+		if (!pedido.getCliente().getId().equals(cliente.getId())
+				|| !pedido.getTienda().getId().equals(cliente.getTienda().getId())) {
+			throw new NoEncontradoException("pedido");
+		}
+		List<PedidoDetalleResponse.Item> items = pedidoItems.findByPedidoId(pedido.getId()).stream()
+				.map(i -> new PedidoDetalleResponse.Item(i.getProductoTitulo(), i.getVarianteTitulo(),
+						i.getSku(), i.getCantidad(), i.getPrecioUnitario(), i.getPrecioTotal()))
+				.toList();
+		PedidoDireccion envio = pedidoDirecciones.findByPedidoId(pedido.getId()).stream()
+				.filter(d -> PedidoDireccion.ENVIO.equals(d.getTipo()))
+				.findFirst().orElse(null);
+		PedidoDetalleResponse.DireccionEnvio direccion = envio == null ? null
+				: new PedidoDetalleResponse.DireccionEnvio(envio.getLinea1(), envio.getLinea2(),
+						envio.getCiudad(), envio.getDepartamento(), envio.getCodigoPostal(), envio.getPais());
+		return new PedidoDetalleResponse(pedido.getId(), pedido.getNumeroPedido(), pedido.getEstado(),
+				pedido.getRealizadoEn(), pedido.getSubtotal(), pedido.getDescuentoTotal(),
+				pedido.getImpuestoTotal(), pedido.getEnvioTotal(), pedido.getTotal(),
+				pedido.getEmailContacto(), pedido.getTelefonoContacto(), pedido.getNotasCliente(),
+				items, direccion);
 	}
 
 	@GetMapping("/perfil")

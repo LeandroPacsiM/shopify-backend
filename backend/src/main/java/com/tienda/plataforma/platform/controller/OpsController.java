@@ -45,7 +45,7 @@ import jakarta.servlet.http.HttpServletRequest;
  */
 @RestController
 @RequestMapping("/api/ops")
-@Tag(name = "Ops", description = "Panel del dueño de la plataforma (super_admin)")
+@Tag(name = "Ops", description = "Panel del dueño de la plataforma (admin)")
 public class OpsController {
 
 	public record TiendaResumen(Long id, String nombre, String slug, boolean activa, String suscripcion) {
@@ -82,7 +82,7 @@ public class OpsController {
 	@Operation(summary = "Lista tenants con su estado (agregados, sin datos internos)")
 	public Page<TiendaResumen> tiendas(@RequestParam(required = false) Integer page,
 			@RequestParam(required = false) Integer size) {
-		superAdmin();
+		admin();
 		return tiendas.findAll(paginacion(page, size, "id")).map(t -> resumir(t));
 	}
 
@@ -90,7 +90,7 @@ public class OpsController {
 	@Transactional
 	@Operation(summary = "Suspende una tienda por compliance (desactivar, con motivo en auditoría)")
 	public TiendaResumen suspender(@PathVariable Long id) {
-		Long actor = superAdmin();
+		Long actor = admin();
 		Tienda tienda = tiendas.findById(id).orElseThrow(() -> new NoEncontradoException("tienda"));
 		tienda.setActiva(false);
 		tienda.setActualizadoEn(Instant.now());
@@ -103,7 +103,7 @@ public class OpsController {
 	@Transactional
 	@Operation(summary = "Reactiva una tienda (atiende apelación)")
 	public TiendaResumen reactivar(@PathVariable Long id) {
-		Long actor = superAdmin();
+		Long actor = admin();
 		Tienda tienda = tiendas.findById(id).orElseThrow(() -> new NoEncontradoException("tienda"));
 		tienda.setActiva(true);
 		tienda.setActualizadoEn(Instant.now());
@@ -116,7 +116,7 @@ public class OpsController {
 	@Operation(summary = "Auditoría cruzada de acciones de plataforma (paginada)")
 	public Page<AuditoriaResumen> auditoria(@RequestParam(required = false) Integer page,
 			@RequestParam(required = false) Integer size) {
-		superAdmin();
+		admin();
 		return auditoria.findAll(paginacion(page, size, "creadoEn")).map(a -> new AuditoriaResumen(a.getId(),
 				a.getUsuario() == null ? null : a.getUsuario().getId(),
 				a.getEntidad(), a.getEntidadId(), a.getAccion(), a.getCreadoEn()));
@@ -129,7 +129,7 @@ public class OpsController {
 	@Operation(summary = "Confirma el STORE_OWNER de una tienda existente (verificación fuera de banda, D5)")
 	public TiendaResumen confirmarOwner(@PathVariable Long id,
 			@jakarta.validation.Valid @RequestBody ConfirmarOwnerRequest req) {
-		Long actor = superAdmin();
+		Long actor = admin();
 		Tienda tienda = tiendas.findById(id).orElseThrow(() -> new NoEncontradoException("tienda"));
 		propiedad.confirmar(id, req.usuarioId());
 		auditar("tiendas", id, "owner_confirmado", actor);
@@ -142,12 +142,12 @@ public class OpsController {
 		return PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, ordenarPor));
 	}
 
-	private Long superAdmin() {
+	private Long admin() {
 		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
 		Object principal = auth == null ? null : auth.getPrincipal();
 		boolean es = auth != null && principal instanceof Long
 				&& auth.getAuthorities().stream()
-						.anyMatch(a -> a.getAuthority().equals("ROLE_super_admin"));
+						.anyMatch(a -> a.getAuthority().equals("ROLE_admin"));
 		if (!es) {
 			throw new NoEncontradoException("no encontrado");
 		}

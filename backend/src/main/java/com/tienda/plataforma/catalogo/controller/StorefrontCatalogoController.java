@@ -2,6 +2,9 @@ package com.tienda.plataforma.catalogo.controller;
 
 import java.util.List;
 
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,6 +18,7 @@ import com.tienda.plataforma.catalogo.dto.EtiquetaResponse;
 import com.tienda.plataforma.catalogo.service.CatalogoStorefrontService;
 import com.tienda.plataforma.shared.exception.NoAutorizadoException;
 import com.tienda.plataforma.shared.security.TenantContext;
+import com.tienda.plataforma.tenants.service.TiendaConfigService;
 import com.tienda.plataforma.venta.dto.ResenaPublicaResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,9 +31,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class StorefrontCatalogoController {
 
 	private final CatalogoStorefrontService catalogo;
+	private final com.tienda.plataforma.catalogo.service.ProductoService productoService;
+	private final TiendaConfigService tiendaConfigService;
 
-	public StorefrontCatalogoController(CatalogoStorefrontService catalogo) {
+	public StorefrontCatalogoController(CatalogoStorefrontService catalogo,
+			com.tienda.plataforma.catalogo.service.ProductoService productoService,
+			TiendaConfigService tiendaConfigService) {
 		this.catalogo = catalogo;
+		this.productoService = productoService;
+		this.tiendaConfigService = tiendaConfigService;
 	}
 
 	@GetMapping("/productos")
@@ -72,6 +82,26 @@ public class StorefrontCatalogoController {
 	@Operation(summary = "Etiquetas usadas por productos activos de la tienda")
 	public List<EtiquetaResponse> etiquetas(@PathVariable String slug) {
 		return catalogo.etiquetas(tiendaId());
+	}
+
+	@GetMapping("/imagenes/{imagenId}")
+	@Operation(summary = "Binario de imagen subida (público, con caché)")
+	public ResponseEntity<byte[]> imagen(@PathVariable String slug, @PathVariable Long imagenId) {
+		var bin = productoService.binario(tiendaId(), imagenId);
+		return ResponseEntity.ok()
+				.contentType(MediaType.parseMediaType(bin.mime()))
+				.cacheControl(CacheControl.maxAge(30, java.util.concurrent.TimeUnit.DAYS).cachePublic())
+				.body(bin.datos());
+	}
+
+	@GetMapping("/tema/imagenes/{clave}")
+	@Operation(summary = "Binario de imagen de la plantilla subida por el dueño (público, con caché)")
+	public ResponseEntity<byte[]> imagenTema(@PathVariable String slug, @PathVariable String clave) {
+		var bin = tiendaConfigService.binarioTema(slug, clave);
+		return ResponseEntity.ok()
+				.contentType(MediaType.parseMediaType(bin.mime()))
+				.cacheControl(CacheControl.maxAge(30, java.util.concurrent.TimeUnit.DAYS).cachePublic())
+				.body(bin.datos());
 	}
 
 	private Long tiendaId() {

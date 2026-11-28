@@ -18,8 +18,8 @@ import jakarta.validation.Valid;
 
 /** Facturación de la tienda con la plataforma (RF-BILL, RF-ADMIN-05). */
 @RestController
-@RequestMapping("/api/admin/facturacion")
-@Tag(name = "Admin facturación", description = "Suscripción de la tienda al software")
+@RequestMapping("/api/tienda/facturacion")
+@Tag(name = "Tienda facturación", description = "Suscripción de la tienda al software")
 public class AdminFacturacionController {
 
 	private final FacturacionService facturacion;

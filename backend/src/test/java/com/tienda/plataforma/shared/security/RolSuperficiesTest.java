@@ -56,17 +56,15 @@ class RolSuperficiesTest {
 
 	Tienda tienda;
 	Tienda otraTienda;
-	Usuario admin;
 	Usuario owner;
-	Usuario operador;
+	Usuario staff;
 	Usuario cliente;
 	Cliente registroCliente;
-	Usuario superAdmin;
-	String jwtAdmin;
+	Usuario adminPlataforma;
 	String jwtOwner;
-	String jwtOperador;
+	String jwtStaff;
 	String jwtCliente;
-	String jwtSuperAdmin;
+	String jwtPlataforma;
 
 	@BeforeEach
 	void fixtures() {
@@ -74,18 +72,13 @@ class RolSuperficiesTest {
 		tienda = nuevaTienda("rs-" + tag);
 		otraTienda = nuevaTienda("ro-" + tag);
 
-		admin = nuevoUsuario("rsa-" + tag);
-		vincular(admin, TiendaUsuario.ADMIN);
-		jwtAdmin = jwtService.acceso(admin.getId(), List.of("admin"));
-
-		// Convención owner-incluye-admin: el OWNER conserva esos poderes.
 		owner = nuevoUsuario("rso2-" + tag);
 		vincular(owner, TiendaUsuario.STORE_OWNER);
 		jwtOwner = jwtService.acceso(owner.getId(), List.of());
 
-		operador = nuevoUsuario("rso-" + tag);
-		vincular(operador, TiendaUsuario.OPERADOR);
-		jwtOperador = jwtService.acceso(operador.getId(), List.of("operador"));
+		staff = nuevoUsuario("rso-" + tag);
+		vincular(staff, TiendaUsuario.STAFF);
+		jwtStaff = jwtService.acceso(staff.getId(), List.of());
 
 		cliente = nuevoUsuario("rsc-" + tag);
 		registroCliente = new Cliente();
@@ -96,75 +89,74 @@ class RolSuperficiesTest {
 		// F3: el comprador entra con JWT CUSTOMER (aud propia), no con JWT staff.
 		jwtCliente = jwtService.accesoCliente(registroCliente.getId(), tienda.getId());
 
-		superAdmin = nuevoUsuario("rss-" + tag);
-		jwtSuperAdmin = jwtService.acceso(superAdmin.getId(), List.of("super_admin"));
+		adminPlataforma = nuevoUsuario("rss-" + tag);
+		jwtPlataforma = jwtService.acceso(adminPlataforma.getId(), List.of("admin"));
 	}
 
 	@Test
-	void adminDeSuTiendaPuedeAdministrarYResetearPeroNoComprar() throws Exception {
-		mvc.perform(get("/api/admin/productos")
-				.header("Authorization", bearer(jwtAdmin))
+	void ownerAdministraYReseteaPeroNoCompra() throws Exception {
+		mvc.perform(get("/api/tienda/productos")
+				.header("Authorization", bearer(jwtOwner))
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk());
 
-		mvc.perform(post("/api/admin/usuarios/{id}/2fa/reset", operador.getId())
-				.header("Authorization", bearer(jwtAdmin))
+		mvc.perform(post("/api/tienda/usuarios/{id}/2fa/reset", staff.getId())
+				.header("Authorization", bearer(jwtOwner))
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isNoContent());
 
 		mvc.perform(post("/api/checkout/{id}/confirmar", 999999L)
-				.header("Authorization", bearer(jwtAdmin))
+				.header("Authorization", bearer(jwtOwner))
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
 	}
 
 	@Test
-	void ownerReseteaDosFaComoAdmin() throws Exception {
-		mvc.perform(post("/api/admin/usuarios/{id}/2fa/reset", operador.getId())
-				.header("Authorization", bearer(jwtOwner))
-				.header("X-Tienda-Slug", tienda.getSlug()))
-				.andExpect(status().isNoContent());
+	void staffNoEntraAOps() throws Exception {
+		mvc.perform(get("/api/ops/tiendas")
+				.header("Authorization", bearer(jwtStaff)))
+				.andExpect(status().isNotFound());
 	}
 
 	@Test
-	void operadorAdministraPeroNoReseteaDosFa() throws Exception {
-		mvc.perform(get("/api/admin/productos")
-				.header("Authorization", bearer(jwtOperador))
+	void staffAdministraPeroNoReseteaDosFa() throws Exception {
+		mvc.perform(get("/api/tienda/productos")
+				.header("Authorization", bearer(jwtStaff))
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk());
 
-		mvc.perform(post("/api/admin/usuarios/{id}/2fa/reset", operador.getId())
-				.header("Authorization", bearer(jwtOperador))
+		mvc.perform(post("/api/tienda/usuarios/{id}/2fa/reset", staff.getId())
+				.header("Authorization", bearer(jwtStaff))
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
 
-		mvc.perform(get("/api/admin/pasarelas")
-				.header("Authorization", bearer(jwtOperador))
+		mvc.perform(get("/api/tienda/pasarelas")
+				.header("Authorization", bearer(jwtStaff))
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
 
-		mvc.perform(get("/api/admin/facturacion")
-				.header("Authorization", bearer(jwtOperador))
+		mvc.perform(get("/api/tienda/facturacion")
+				.header("Authorization", bearer(jwtStaff))
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
 
 		assertThrows(ProhibidoException.class,
-				() -> authService.resetTotpPorAdmin(operador.getId(), operador.getId(), tienda.getId()));
+				() -> authService.resetTotpPorOwner(staff.getId(), staff.getId(), tienda.getId()));
 	}
 
 	@Test
 	void customerNoAbreAdminNiOps() throws Exception {
-		mvc.perform(get("/api/admin/productos")
+		mvc.perform(get("/api/tienda/productos")
 				.header("Authorization", bearer(jwtCliente))
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
 
 		mvc.perform(post("/api/checkout/{id}/confirmar", 999999L)
-				.header("Authorization", bearer(jwtAdmin))
+				.header("Authorization", bearer(jwtOwner))
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
 
-		mvc.perform(post("/api/admin/usuarios/{id}/2fa/reset", cliente.getId())
+		mvc.perform(post("/api/tienda/usuarios/{id}/2fa/reset", cliente.getId())
 				.header("Authorization", bearer(jwtCliente))
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
@@ -230,35 +222,35 @@ class RolSuperficiesTest {
 	}
 
 	@Test
-	void superAdminSoloEnOpsNoEnSuperficiesDeTienda() throws Exception {
+	void adminSoloEnOpsNoEnSuperficiesDeTienda() throws Exception {
 		mvc.perform(get("/api/ops/tiendas")
-				.header("Authorization", bearer(jwtSuperAdmin)))
+				.header("Authorization", bearer(jwtPlataforma)))
 				.andExpect(status().isOk());
 
-		mvc.perform(get("/api/admin/productos")
-				.header("Authorization", bearer(jwtSuperAdmin))
+		mvc.perform(get("/api/tienda/productos")
+				.header("Authorization", bearer(jwtPlataforma))
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
 
 		mvc.perform(get("/api/storefront/{slug}/cuenta/pedidos", tienda.getSlug())
-				.header("Authorization", bearer(jwtSuperAdmin))
+				.header("Authorization", bearer(jwtPlataforma))
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
 
 		mvc.perform(post("/api/checkout/{id}/confirmar", 999999L)
-				.header("Authorization", bearer(jwtSuperAdmin))
+				.header("Authorization", bearer(jwtPlataforma))
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
 	}
 
 	@Test
-	void faltaTenantOEsDeOtraTiendaNoAutorizaAlAdmin() throws Exception {
-		mvc.perform(get("/api/admin/productos")
-				.header("Authorization", bearer(jwtAdmin)))
+	void faltaTenantOEsDeOtraTiendaNoAutorizaAlOwner() throws Exception {
+		mvc.perform(get("/api/tienda/productos")
+				.header("Authorization", bearer(jwtOwner)))
 				.andExpect(status().isForbidden());
 
-		mvc.perform(get("/api/admin/productos")
-				.header("Authorization", bearer(jwtAdmin))
+		mvc.perform(get("/api/tienda/productos")
+				.header("Authorization", bearer(jwtOwner))
 				.header("X-Tienda-Slug", otraTienda.getSlug()))
 				.andExpect(status().isForbidden());
 

@@ -44,7 +44,7 @@ class OpsSeguridadTest {
 	RegistroAuditoriaRepository auditoria;
 
 	Tienda tienda;
-	String jwtSuperAdmin;
+	String jwtAdmin;
 	String jwtCliente;
 
 	@BeforeEach
@@ -57,7 +57,7 @@ class OpsSeguridadTest {
 		tiendas.save(tienda);
 
 		Usuario root = nuevoUsuario("or-" + tag);
-		jwtSuperAdmin = jwtService.acceso(root.getId(), List.of("super_admin"));
+		jwtAdmin = jwtService.acceso(root.getId(), List.of("admin"));
 		Usuario cliente = nuevoUsuario("oc-" + tag);
 		jwtCliente = jwtService.acceso(cliente.getId(), List.of("cliente"));
 	}
@@ -71,14 +71,14 @@ class OpsSeguridadTest {
 	}
 
 	@Test
-	void superAdminOperaYSuAccionQuedaAuditada() throws Exception {
+	void adminOperaYSuAccionQuedaAuditada() throws Exception {
 		mvc.perform(get("/api/ops/tiendas")
-				.header("Authorization", "Bearer " + jwtSuperAdmin))
+				.header("Authorization", "Bearer " + jwtAdmin))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content[?(@.slug=='" + tienda.getSlug() + "')]").exists());
 
 		mvc.perform(patch("/api/ops/tiendas/{id}/suspender", tienda.getId())
-				.header("Authorization", "Bearer " + jwtSuperAdmin))
+				.header("Authorization", "Bearer " + jwtAdmin))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.activa").value(false));
 
@@ -88,16 +88,16 @@ class OpsSeguridadTest {
 						&& "ops.suspender".equals(a.getAccion()))
 				.toList();
 		assertEquals(1, filas.size());
-		assertEquals(jwtSuperAdminUsuario(), filas.get(0).getUsuario().getId());
+		assertEquals(jwtAdminUsuario(), filas.get(0).getUsuario().getId());
 
 		mvc.perform(patch("/api/ops/tiendas/{id}/reactivar", tienda.getId())
-				.header("Authorization", "Bearer " + jwtSuperAdmin))
+				.header("Authorization", "Bearer " + jwtAdmin))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.activa").value(true));
 	}
 
-	private Long jwtSuperAdminUsuario() {
-		return Long.valueOf(jwtService.verificar(jwtSuperAdmin).getSubject());
+	private Long jwtAdminUsuario() {
+		return Long.valueOf(jwtService.verificar(jwtAdmin).getSubject());
 	}
 
 	private Usuario nuevoUsuario(String tag) {

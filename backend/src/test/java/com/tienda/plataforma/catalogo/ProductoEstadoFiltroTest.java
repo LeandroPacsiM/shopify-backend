@@ -19,7 +19,7 @@ import com.tienda.plataforma.tenants.entity.Tienda;
 import com.tienda.plataforma.tenants.repository.TiendaRepository;
 
 /**
- * `GET /api/admin/productos?estado=`: el admin ve por estado (default
+ * `GET /api/tienda/productos?estado=`: el owner ve por estado (default
  * activos); estado inválido es 400. El storefront público sigue aparte.
  */
 @SpringBootTest

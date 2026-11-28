@@ -9,6 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.tienda.plataforma.catalogo.entity.ProductoVariante;
 import com.tienda.plataforma.catalogo.repository.ProductoVarianteRepository;
+import com.tienda.plataforma.inventario.dto.ArticuloResponse;
+import com.tienda.plataforma.inventario.dto.ActualizarArticuloRequest;
+import com.tienda.plataforma.inventario.dto.CrearArticuloRequest;
 import com.tienda.plataforma.inventario.dto.CrearUbicacionRequest;
 import com.tienda.plataforma.inventario.dto.MovimientoStockRequest;
 import com.tienda.plataforma.inventario.dto.NivelResponse;
@@ -55,7 +58,8 @@ public class InventarioAdminService {
 	@Transactional(readOnly = true)
 	public List<UbicacionResponse> ubicaciones(Long tiendaId) {
 		return ubicaciones.findByTiendaId(tiendaId).stream()
-				.map(u -> new UbicacionResponse(u.getId(), u.getNombre(), u.getActivo()))
+				.map(u -> new UbicacionResponse(u.getId(), u.getNombre(), u.getDireccion(),
+						u.getCiudad(), u.getPais(), u.getActivo()))
 				.toList();
 	}
 
@@ -70,9 +74,72 @@ public class InventarioAdminService {
 		ubicacion.setPais(vacioANulo(req.pais()));
 		ubicacion.setActivo(true);
 		ubicaciones.save(ubicacion);
-		return new UbicacionResponse(ubicacion.getId(), ubicacion.getNombre(), ubicacion.getActivo());
+		return new UbicacionResponse(ubicacion.getId(), ubicacion.getNombre(), ubicacion.getDireccion(),
+				ubicacion.getCiudad(), ubicacion.getPais(), ubicacion.getActivo());
 	}
 
+	/** Ficha de inventario inicial de una variante (sin niveles todavía):
+	 * permite nacer "sin seguimiento" (controlaStock=false) como Shopify. */
+	@Transactional
+	public ArticuloResponse crearArticulo(Long tiendaId, CrearArticuloRequest req) {
+		ProductoVariante variante = variantes.findById(req.varianteId())
+				.orElseThrow(() -> new NoEncontradoException("variante"));
+		if (!variante.getProducto().getTienda().getId().equals(tiendaId)) {
+			throw new NoEncontradoException("variante");
+		}
+		if (articulos.findByVarianteId(variante.getId()).isPresent()) {
+			throw new ConflictoException("la variante ya tiene ficha de inventario");
+		}
+		ArticuloInventario articulo = new ArticuloInventario();
+		articulo.setVariante(variante);
+		articulo.setSku(variante.getSku());
+		articulo.setRequiereEnvio(req.requiereEnvio() == null || req.requiereEnvio());
+		articulo.setControlaStock(req.controlaStock() == null || req.controlaStock());
+		articulos.save(articulo);
+		return new ArticuloResponse(articulo.getId(), variante.getId(),
+				articulo.getControlaStock(), articulo.getRequiereEnvio());
+	}
+
+	/** Lectura de la ficha de inventario de una variante (controlaStock).
+	 * Devuelve 404 si no existe ficha. */
+	@Transactional(readOnly = true)
+	public ArticuloResponse articulo(Long tiendaId, Long varianteId) {
+		ProductoVariante variante = variantes.findById(varianteId)
+				.orElseThrow(() -> new NoEncontradoException("variante"));
+		if (!variante.getProducto().getTienda().getId().equals(tiendaId)) {
+			throw new NoEncontradoException("variante");
+		}
+		ArticuloInventario articulo = articulos.findByVarianteId(variante.getId())
+				.orElseThrow(() -> new NoEncontradoException("articulo"));
+		return new ArticuloResponse(articulo.getId(), variante.getId(),
+				articulo.getControlaStock(), articulo.getRequiereEnvio());
+	}
+
+	/** Enciende/apaga "Inventario con seguimiento" en una variante ya creada.
+	 * Si no hay ficha, la crea. Al apagar, elimina los niveles (stock deja de
+	 * seguirse; la variante vende sin tope, estilo Shopify). */
+	@Transactional
+	public ArticuloResponse actualizarControlaStock(Long tiendaId, Long varianteId, boolean controlaStock) {
+		ProductoVariante variante = variantes.findById(varianteId)
+				.orElseThrow(() -> new NoEncontradoException("variante"));
+		if (!variante.getProducto().getTienda().getId().equals(tiendaId)) {
+			throw new NoEncontradoException("variante");
+		}
+		ArticuloInventario articulo = articulos.findByVarianteId(variante.getId()).orElse(null);
+		if (articulo == null) {
+			articulo = new ArticuloInventario();
+			articulo.setVariante(variante);
+			articulo.setSku(variante.getSku());
+			articulo.setRequiereEnvio(true);
+		}
+		articulo.setControlaStock(controlaStock);
+		articulos.save(articulo);
+		if (!controlaStock) {
+			niveles.findByArticuloId(articulo.getId()).forEach(niveles::delete);
+		}
+		return new ArticuloResponse(articulo.getId(), variante.getId(),
+				articulo.getControlaStock(), articulo.getRequiereEnvio());
+	}
 	@Transactional(readOnly = true)
 	public List<NivelResponse> niveles(Long tiendaId, Long varianteId) {
 		return ubicaciones.findByTiendaId(tiendaId).stream()
@@ -85,8 +152,7 @@ public class InventarioAdminService {
 	}
 
 	@Transactional
-	public NivelResponse mover(Long tiendaId, MovimientoStockRequest req) {
-		String tipo = req.tipo().trim().toLowerCase(Locale.ROOT);
+	public NivelResponse mover(Long tiendaId, MovimientoStockRequest req) {		String tipo = req.tipo().trim().toLowerCase(Locale.ROOT);
 		if (!MovimientoInventario.ENTRADA.equals(tipo)
 				&& !MovimientoInventario.SALIDA.equals(tipo)
 				&& !MovimientoInventario.AJUSTE.equals(tipo)) {

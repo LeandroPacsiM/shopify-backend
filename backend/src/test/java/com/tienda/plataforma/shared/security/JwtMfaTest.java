@@ -23,7 +23,7 @@ class JwtMfaTest {
 
 	private static final String SECRETO = "test-secreto-largo-solo-para-tests-0123456789";
 
-	private final JwtService jwtService = new JwtService(SECRETO);
+	private final JwtService jwtService = new JwtService(SECRETO, 15);
 
 	@Test
 	void accesoEmiteMfaCompleta() {

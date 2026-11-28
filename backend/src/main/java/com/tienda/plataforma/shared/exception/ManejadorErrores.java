@@ -42,6 +42,12 @@ public class ManejadorErrores {
 		return cuerpo(HttpStatus.BAD_REQUEST, e.getMessage());
 	}
 
+	@ExceptionHandler(org.springframework.web.multipart.MultipartException.class)
+	public ResponseEntity<Map<String, Object>> subidaInvalida(
+			org.springframework.web.multipart.MultipartException e) {
+		return cuerpo(HttpStatus.BAD_REQUEST, "imagen muy pesada (máximo 2 MB)");
+	}
+
 	private ResponseEntity<Map<String, Object>> cuerpo(HttpStatus estado, String mensaje) {
 		return ResponseEntity.status(estado)
 				.body(Map.of("codigo", estado.value(), "mensaje", mensaje, "cuando", Instant.now().toString()));

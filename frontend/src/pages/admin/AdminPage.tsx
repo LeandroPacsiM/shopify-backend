@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/AuthContext';
+import { slugActivo } from '../../features/equipo/api';
+import { verSuscripcion } from '../../features/facturacion/api';
 import AdminShell from '../../shared/components/AdminShell';
 import EnrolarTotp from '../../shared/components/EnrolarTotp';
 
@@ -8,6 +10,14 @@ export default function AdminPage() {
   const { accessToken, roles, email, mfa, restaurando, salir, refrescar } = useAuth();
   const nav = useNavigate();
   const [msg, setMsg] = useState<string | null>(null);
+  const [pendientePago, setPendientePago] = useState(false);
+
+  useEffect(() => {
+    if (!accessToken || !slugActivo()) return;
+    verSuscripcion(accessToken)
+      .then((s) => setPendientePago(s.estado !== 'activa'))
+      .catch(() => {});
+  }, [accessToken]);
 
   if (restaurando) return <p className="muted">Restaurando sesión…</p>;
   if (!accessToken) return <Navigate to="/login" replace />;
@@ -49,6 +59,18 @@ export default function AdminPage() {
         </div>
       )}
 
+      {pendientePago && (
+        <div className="card">
+          <h3>Tu tienda está en prueba</h3>
+          <p className="muted small" style={{ margin: '0 0 12px' }}>
+            Puedes montar todo, pero el checkout se desbloquea al activar tu plan.
+          </p>
+          <Link to="/tienda/plan" className="btn btn-primary" style={{ width: 'auto' }}>
+            Ver mi plan
+          </Link>
+        </div>
+      )}
+
       <div className="grid-3">
         <div className="stat">
           <h3>Tu correo</h3>
@@ -59,7 +81,7 @@ export default function AdminPage() {
           <p>
             {roles.length
               ? roles.join(', ')
-              : 'Propietario (los permisos viven en tu tienda)'}
+              : 'Vive en cada tienda — míralo en Mis tiendas'}
           </p>
         </div>
         <div className="stat">

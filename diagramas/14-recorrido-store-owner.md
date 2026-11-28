@@ -10,12 +10,12 @@ flowchart TD
     V --> L["3. POST /auth/login → challenge<br/>+ POST /auth/login/totp sin código<br/>JWT limitado mfa=pendiente"]
     L --> T["4. POST /auth/tiendas<br/>nace STORE_OWNER + suscripción pendiente"]
     T --> M["5. GET /auth/tiendas<br/>mis tiendas (trial y completo)"]
-    M --> Q["trial: GETs sí, escritura /api/admin = 403<br/>(deny-list ADR-017)"]
+    M --> Q["trial: GETs sí, escritura /api/tienda = 403<br/>(deny-list ADR-017)"]
     Q --> W["6. POST /auth/totp/* → /auth/login/totp<br/>JWT completo mfa=completa"]
-    W --> F["7. POST /api/admin/facturacion/suscribir<br/>mock: activa checkout (Stripe Billing futuro)"]
-    F --> C["8. POST /api/admin/productos (borrador)<br/>→ PATCH publicar → POST variantes<br/>GET ?estado=borrador|activo"]
+    W --> F["7. POST /api/tienda/facturacion/suscribir<br/>mock: activa checkout (Stripe Billing futuro)"]
+    F --> C["8. POST /api/tienda/productos (borrador)<br/>→ PATCH publicar → POST variantes<br/>GET ?estado=borrador|activo"]
     C --> S["9. Ubicación + movimiento entrada<br/>stock para la variante"]
-    S --> E["10. POST /api/admin/usuarios<br/>equipo ADMIN/OPERATOR por email"]
+    S --> E["10. POST /api/tienda/usuarios<br/>equipo ADMIN/OPERATOR por email"]
     E --> D["11. María (CUSTOMER, mismo email vale)<br/>código → carrito → SIN compra (demo)"]
 ```
 

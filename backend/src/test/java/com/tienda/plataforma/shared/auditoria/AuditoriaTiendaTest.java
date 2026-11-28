@@ -107,18 +107,12 @@ class AuditoriaTiendaTest {
 		TiendaUsuario v = new TiendaUsuario();
 		v.setTienda(tienda);
 		v.setUsuario(admin);
-		v.setRolTienda(TiendaUsuario.ADMIN);
+		v.setRolTienda(TiendaUsuario.STORE_OWNER);
 
 		// V22: tienda + owner en una sola TX (el trigger dispara al commit).
-		Usuario dueno = nuevoUsuario("aao-" + tag);
-		TiendaUsuario vOwner = new TiendaUsuario();
-		vOwner.setTienda(tienda);
-		vOwner.setUsuario(dueno);
-		vOwner.setRolTienda(TiendaUsuario.STORE_OWNER);
 		new TransactionTemplate(txManager).executeWithoutResult(s -> {
 			tiendas.save(tienda);
 			vinculos.save(v);
-			vinculos.save(vOwner);
 		});
 
 		clienteUsuario = nuevoUsuario("ac-" + tag);
@@ -131,7 +125,7 @@ class AuditoriaTiendaTest {
 		TiendaUsuario vc = new TiendaUsuario();
 		vc.setTienda(tienda);
 		vc.setUsuario(clienteUsuario);
-		vc.setRolTienda(TiendaUsuario.OPERADOR);
+		vc.setRolTienda(TiendaUsuario.STAFF);
 		vinculos.save(vc);
 
 		pendiente = nuevoPedido("AU-" + tag + "-1", Pedido.PENDIENTE, cliente);
@@ -163,8 +157,7 @@ class AuditoriaTiendaTest {
 		pagos.save(pago);
 
 		SecurityContextHolder.getContext().setAuthentication(
-				new UsernamePasswordAuthenticationToken(admin.getId(), null,
-						List.of(new SimpleGrantedAuthority("ROLE_admin"))));
+				new UsernamePasswordAuthenticationToken(admin.getId(), null, List.of()));
 	}
 
 	@AfterEach
@@ -195,7 +188,7 @@ class AuditoriaTiendaTest {
 	}
 
 	@Test
-	void resetTotpYAgregarMiembroQuedanAuditados() {		authService.resetTotpPorAdmin(admin.getId(), clienteUsuario.getId(), tienda.getId());
+	void resetTotpYAgregarMiembroQuedanAuditados() {		authService.resetTotpPorOwner(admin.getId(), clienteUsuario.getId(), tienda.getId());
 		var filasReset = auditoria.findByEntidadAndEntidadId("usuarios", clienteUsuario.getId());
 		assertEquals(1, filasReset.size());
 		assertEquals("usuario.totp_reset", filasReset.get(0).getAccion());
@@ -203,7 +196,7 @@ class AuditoriaTiendaTest {
 
 		Usuario invitado = nuevoUsuario("ai-" + UUID.randomUUID().toString().substring(0, 8));
 		equipo.agregar(tienda.getId(),
-				new AgregarMiembroRequest(invitado.getEmail(), "operador"));
+				new AgregarMiembroRequest(invitado.getEmail(), "staff"));
 		Long vinculoId = vinculos
 				.findByTiendaIdAndUsuarioId(tienda.getId(), invitado.getId()).orElseThrow().getId();
 		var filasEquipo = auditoria.findByEntidadAndEntidadId("tienda_usuarios", vinculoId);

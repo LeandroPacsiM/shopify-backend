@@ -16,6 +16,7 @@ import com.tienda.plataforma.inventario.entity.NivelInventario;
 import com.tienda.plataforma.inventario.repository.ArticuloInventarioRepository;
 import com.tienda.plataforma.inventario.repository.MovimientoInventarioRepository;
 import com.tienda.plataforma.inventario.repository.NivelInventarioRepository;
+import com.tienda.plataforma.pagos.service.PagoService;
 import com.tienda.plataforma.platform.facturacion.service.FacturacionService;
 import com.tienda.plataforma.realtime.NotificacionService;
 import com.tienda.plataforma.shared.exception.ConflictoException;
@@ -33,6 +34,7 @@ import com.tienda.plataforma.venta.entity.PedidoDescuento;
 import com.tienda.plataforma.venta.entity.PedidoDireccion;
 import com.tienda.plataforma.venta.entity.PedidoImpuesto;
 import com.tienda.plataforma.venta.entity.PedidoItem;
+import com.tienda.plataforma.venta.entity.TasaImpuesto;
 import com.tienda.plataforma.venta.repository.CarritoItemRepository;
 import com.tienda.plataforma.venta.repository.CarritoRepository;
 import com.tienda.plataforma.venta.repository.CheckoutDescuentoRepository;
@@ -44,6 +46,7 @@ import com.tienda.plataforma.venta.repository.PedidoDireccionRepository;
 import com.tienda.plataforma.venta.repository.PedidoImpuestoRepository;
 import com.tienda.plataforma.venta.repository.PedidoItemRepository;
 import com.tienda.plataforma.venta.repository.PedidoRepository;
+import com.tienda.plataforma.venta.repository.TasaImpuestoRepository;
 
 /**
  * RF-CART-03 y RF-ORDER: confirmación transaccional con locks, snapshots,
@@ -69,6 +72,8 @@ public class PedidoService {
 	private final MovimientoInventarioRepository movimientos;
 	private final NotificacionService notificaciones;
 	private final FacturacionService facturacion;
+	private final PagoService pagosService;
+	private final TasaImpuestoRepository tasas;
 	private final SecureRandom aleatorio = new SecureRandom();
 
 	public PedidoService(CheckoutService checkoutService, CheckoutSesionRepository checkouts,
@@ -79,7 +84,8 @@ public class PedidoService {
 			HistorialEstadoPedidoRepository historial, DescuentoRepository descuentos,
 			ArticuloInventarioRepository articulos, NivelInventarioRepository niveles,
 			MovimientoInventarioRepository movimientos, NotificacionService notificaciones,
-			FacturacionService facturacion) {
+			FacturacionService facturacion, PagoService pagosService,
+			TasaImpuestoRepository tasas) {
 		this.checkoutService = checkoutService;
 		this.checkouts = checkouts;
 		this.checkoutDescuentos = checkoutDescuentos;
@@ -97,6 +103,8 @@ public class PedidoService {
 		this.movimientos = movimientos;
 		this.notificaciones = notificaciones;
 		this.facturacion = facturacion;
+		this.pagosService = pagosService;
+		this.tasas = tasas;
 	}
 
 	public CheckoutResponse crearCheckout(Long clienteId, String slug, CrearCheckoutRequest req) {
@@ -141,7 +149,7 @@ public class PedidoService {
 				throw new NoEncontradoException("checkout");
 			}
 			if (!l.getVariante().comprable()
-					|| l.getVariante().getPrecio().compareTo(l.getPrecioUnitario()) != 0) {
+					|| l.getVariante().precioVigente().compareTo(l.getPrecioUnitario()) != 0) {
 				throw new ConflictoException("precios cambiaron, reinicia el checkout");
 			}
 		}
@@ -151,7 +159,9 @@ public class PedidoService {
 		pedido.setCliente(checkout.getCliente());
 		pedido.setCheckoutSesion(checkout);
 		pedido.setNumeroPedido(generarNumero(checkout.getTienda().getId()));
-		pedido.setEstado(Pedido.PENDIENTE);
+		/** Modo demo (decisión 2026-11-26): el checkout aprueba el pago
+		 * simulado al confirmar, así que el pedido nace PAGADO. */
+		pedido.setEstado(Pedido.PAGADO);
 		pedido.setMoneda(checkout.getMoneda());
 		pedido.setSubtotal(checkout.getSubtotal());
 		pedido.setDescuentoTotal(checkout.getDescuentoTotal());
@@ -174,11 +184,12 @@ public class PedidoService {
 		for (CarritoItem l : lineas) {
 			PedidoItem item = new PedidoItem();			item.setPedido(pedido);
 			item.setVariante(l.getVariante());
-			item.setProductoTitulo(l.getVariante().getProducto().getTitulo());
-			item.setVarianteTitulo(l.getVariante().getSku());
-			item.setSku(l.getVariante().getSku());
+			item.setProductoTitulo(l.getVariante().getProducto().getTituloPublicado());
+			item.setVarianteTitulo(l.getVariante().skuVigente());
+			item.setSku(l.getVariante().skuVigente());
 			item.setCantidad(l.getCantidad());
 			item.setPrecioUnitario(l.getPrecioUnitario());
+			item.setCostoUnitario(l.getVariante().costoVigente());
 			item.setPrecioTotal(l.getPrecioUnitario().multiply(BigDecimal.valueOf(l.getCantidad())));
 			pedidoItems.save(item);
 			reservarStock(pedido, l);
@@ -194,10 +205,12 @@ public class PedidoService {
 		impuesto.setPedido(pedido);
 		impuesto.setPedidoItem(null);
 		impuesto.setTitulo("Impuesto checkout");
-		impuesto.setTasa(BigDecimal.ZERO);
+		impuesto.setTasa(tasaRealCheckout(checkout));
 		impuesto.setMonto(checkout.getImpuestoTotal());
 		impuesto.setCreadoEn(Instant.now());
 		pedidoImpuestos.save(impuesto);
+
+		pagosService.registrarPagoSimulado(pedido, checkout.getId());
 
 		checkout.setEstado(CheckoutSesion.COMPLETADO);
 		checkouts.save(checkout);
@@ -208,16 +221,19 @@ public class PedidoService {
 		HistorialEstadoPedido h = new HistorialEstadoPedido();
 		h.setPedido(pedido);
 		h.setEstadoAnterior(null);
-		h.setEstadoNuevo(Pedido.PENDIENTE);
-		h.setComentario("Pedido creado desde checkout " + checkout.getId());
+		h.setEstadoNuevo(Pedido.PAGADO);
+		h.setComentario("Pedido creado y pago simulado aprobado (checkout " + checkout.getId() + ")");
 		h.setCreadoEn(Instant.now());
 		historial.save(h);
 
 		notificaciones.notificar(checkout.getTienda().getId(), NotificacionService.NUEVO_PEDIDO,
 				Map.of("pedidoId", pedido.getId(), "numero", pedido.getNumeroPedido(), "total",
 						pedido.getTotal().toString()));
+		notificaciones.notificar(checkout.getTienda().getId(), NotificacionService.PEDIDO_PAGADO,
+				Map.of("pedidoId", pedido.getId(), "numero", pedido.getNumeroPedido()));
 		return new PedidoResponse(pedido.getId(), pedido.getNumeroPedido(), pedido.getEstado(), pedido.getTotal(),
-				pedido.getEmailContacto(), pedido.getTelefonoContacto(), pedido.getNotasCliente());
+				pedido.getRealizadoEn(), pedido.getEmailContacto(), pedido.getTelefonoContacto(),
+				pedido.getNotasCliente());
 	}
 
 	/** Revalida con bloqueo, registra las aplicaciones y consume un uso por código (RF-DISC-02). */
@@ -250,10 +266,14 @@ public class PedidoService {
 		descuentos.save(descuento);
 	}
 
-	/** Reserva con bloqueo por nivel; falla si no hay vendible (controlaStock). */
+	/** Reserva con bloqueo por nivel; falla si no hay vendible (controlaStock).
+	 * Sin ficha = nunca abastecida → agotada (estilo Shopify: nace con qty 0). */
 	private void reservarStock(Pedido pedido, CarritoItem linea) {
 		ArticuloInventario articulo = articulos.findByVarianteId(linea.getVariante().getId()).orElse(null);
-		if (articulo == null || !Boolean.TRUE.equals(articulo.getControlaStock())) {
+		if (articulo == null) {
+			throw new ConflictoException("sin stock para " + linea.getVariante().skuVigente());
+		}
+		if (!Boolean.TRUE.equals(articulo.getControlaStock())) {
 			return;
 		}
 		int pendiente = linea.getCantidad();
@@ -282,7 +302,7 @@ public class PedidoService {
 			pendiente -= toma;
 		}
 		if (pendiente > 0) {
-			throw new ConflictoException("sin stock para " + linea.getVariante().getSku());
+			throw new ConflictoException("sin stock para " + linea.getVariante().skuVigente());
 		}
 	}
 
@@ -297,6 +317,57 @@ public class PedidoService {
 		d.setCodigoPostal(origen.getCodigoPostal());
 		d.setPais(origen.getPais());
 		pedidoDirecciones.save(d);
+	}
+
+	/**
+	 * Tasa real aplicada en el checkout (mismo criterio que `CheckoutService`:
+	 * departamento → país → primera activa → 0%). El histórico la congela
+	 * en `pedido_impuestos` y no cambia aunque se editen las tasas (V9).
+	 */
+	private BigDecimal tasaRealCheckout(CheckoutSesion checkout) {
+		List<TasaImpuesto> vivas = tasas.findByTiendaIdAndActivoTrue(checkout.getTienda().getId());
+		if (vivas.isEmpty()) {
+			return BigDecimal.ZERO;
+		}
+		com.tienda.plataforma.tenants.entity.Direccion destino = checkout.getDireccionEnvio();
+		String depto = destino == null ? null : texto(destino.getDepartamento());
+		String pais = destino == null ? null : texto(destino.getPais());
+		if (depto != null) {
+			String nd = normalizar(depto);
+			for (TasaImpuesto t : vivas) {
+				if (t.getDepartamento() != null && coincide(nd, normalizar(t.getDepartamento()))) {
+					return t.getPorcentaje();
+				}
+			}
+		}
+		if (pais != null) {
+			String np = normalizar(pais);
+			for (TasaImpuesto t : vivas) {
+				if (t.getDepartamento() == null && t.getPais() != null
+						&& coincide(np, normalizar(t.getPais()))) {
+					return t.getPorcentaje();
+				}
+			}
+		}
+		return vivas.get(0).getPorcentaje();
+	}
+
+	private static boolean coincide(String a, String b) {
+		return a.equals(b) || a.startsWith(b) || b.startsWith(a);
+	}
+
+	private static String normalizar(String valor) {
+		String sinAcentos = java.text.Normalizer.normalize(valor, java.text.Normalizer.Form.NFD)
+				.replaceAll("\\p{M}", "");
+		return sinAcentos.toLowerCase(java.util.Locale.ROOT).trim();
+	}
+
+	private static String texto(String valor) {
+		if (valor == null) {
+			return null;
+		}
+		String limpio = valor.trim();
+		return limpio.isEmpty() ? null : limpio;
 	}
 
 	private String generarNumero(Long tiendaId) {

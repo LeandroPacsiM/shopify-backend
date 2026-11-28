@@ -47,7 +47,7 @@ con secreto cifrado + `stripe listen --forward-to`.
 ### Negativas
 
 - Modo `vivo` aún bloqueado.
-- Registro por endpoint admin cerrado (`POST /api/admin/pasarelas`,
+- Registro por endpoint admin cerrado (`POST /api/tienda/pasarelas`,
   solo `admin`, secreto cifrado, re-registrar rota).
 - Traductor cerrado (`POST /api/webhooks/pagos/stripe`: payment/refund
   events → flujo idempotente + cotejo de monto; tipos raros → 200).

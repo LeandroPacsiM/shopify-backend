@@ -54,7 +54,7 @@ class PedidoPaginacionTest {
 	PedidoRepository pedidos;
 
 	Tienda tienda;
-	String jwtAdmin;
+	String jwtOwner;
 
 	@BeforeEach
 	void fixtures() {
@@ -65,13 +65,13 @@ class PedidoPaginacionTest {
 		tienda.setActiva(true);
 		tiendas.save(tienda);
 
-		Usuario admin = nuevoUsuario("pa-" + tag);
+		Usuario owner = nuevoUsuario("pa-" + tag);
 		TiendaUsuario v = new TiendaUsuario();
 		v.setTienda(tienda);
-		v.setUsuario(admin);
-		v.setRolTienda(TiendaUsuario.ADMIN);
+		v.setUsuario(owner);
+		v.setRolTienda(TiendaUsuario.STORE_OWNER);
 		vinculos.save(v);
-		jwtAdmin = jwtService.acceso(admin.getId(), List.of("admin"));
+		jwtOwner = jwtService.acceso(owner.getId(), List.of());
 
 		Usuario dueno = nuevoUsuario("pc-" + tag);
 		Cliente cliente = new Cliente();
@@ -92,39 +92,41 @@ class PedidoPaginacionTest {
 			p.setEnvioTotal(BigDecimal.ZERO);
 			p.setDescuentoTotal(BigDecimal.ZERO);
 			p.setTotal(BigDecimal.TEN);
+			p.setRealizadoEn(java.time.Instant.now());
 			pedidos.save(p);
 		}
 	}
 
 	@Test
 	void paginaTamanoYFiltroPorEstado() throws Exception {
-		String base = "/api/admin/pedidos";
+		String base = "/api/tienda/pedidos";
 		mvc.perform(get(base)
 				.param("page", "0").param("size", "2")
-				.header("Authorization", "Bearer " + jwtAdmin)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.totalElements").value(5))
 				.andExpect(jsonPath("$.totalPages").value(3))
-				.andExpect(jsonPath("$.content.length()").value(2));
+				.andExpect(jsonPath("$.content.length()").value(2))
+				.andExpect(jsonPath("$.content[0].realizadoEn").isNotEmpty());
 
 		mvc.perform(get(base)
 				.param("page", "2").param("size", "2")
-				.header("Authorization", "Bearer " + jwtAdmin)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content.length()").value(1));
 
 		mvc.perform(get(base)
 				.param("estado", "pagado")
-				.header("Authorization", "Bearer " + jwtAdmin)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.totalElements").value(2));
 
 		mvc.perform(get(base)
 				.param("size", "500")
-				.header("Authorization", "Bearer " + jwtAdmin)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.totalElements").value(5))
@@ -133,9 +135,9 @@ class PedidoPaginacionTest {
 
 	@Test
 	void ordenDescendenteEstable() throws Exception {
-		String r1 = mvc.perform(get("/api/admin/pedidos")
+		String r1 = mvc.perform(get("/api/tienda/pedidos")
 				.param("size", "5")
-				.header("Authorization", "Bearer " + jwtAdmin)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString();

@@ -2,16 +2,15 @@
 
 > Alcance: plataforma SaaS Multi-Tienda (tenants) y Multi-Sucursal (locations).
 > Lista completa de lo decidido hasta hoy (V1 + V2–V23, ADR-016 aplicado, mock-first, multi-tenant, SPA único). Estado por ítem: **BD** = impuesto por la base, **BE** = pendiente del backend, **FE** = pendiente del frontend.
-> Terminología canónica aplicada (ADR-016, F4): ámbito administrativo = STORE_OWNER (1 por tienda) / ADMIN / OPERATOR / SUPER_ADMIN (global); ámbito compras = CUSTOMER.
+> Terminología canónica aplicada (ADR-016, Fases 1–3 + 2b): tienda = STORE_OWNER (dueño absoluto) / STAFF (invitado); plataforma = ADMIN (dueño del software, global); compras = CUSTOMER.
 
 ## Glosario canónico (ADR-016)
 
 | Término | Ámbito | Dónde vive |
 |---|---|---|
-| STORE_OWNER | administrativo: propietario único de una tienda | `tienda_usuarios.rol_tienda='store_owner'` (V21–V22) |
-| ADMIN | administrativo: administrador de tienda | `tienda_usuarios.rol_tienda='admin'` |
-| OPERATOR | administrativo: empleado con permisos específicos | `tienda_usuarios.rol_tienda='operador'` |
-| SUPER_ADMIN | plataforma: administrador general del software | `usuario_roles` global (solo Ops) |
+| STORE_OWNER | tienda: dueño absoluto, único por tienda | `tienda_usuarios.rol_tienda='store_owner'` (V21–V22) |
+| STAFF | tienda: invitado por el STORE_OWNER | `tienda_usuarios.rol_tienda='staff'` (antes `operador`, V24; `admin` eliminado en V28) |
+| ADMIN | plataforma: dueño del software (planes, métricas) | `usuario_roles` global (solo Ops; no interviene en tiendas) |
 | CUSTOMER | compras: comprador de un storefront | `clientes` por tienda + `cliente_sesiones` (V20–V23, sin vínculo con `usuarios`) |
 
 ## RF-AUTH — Identidad y 2FA
@@ -20,14 +19,14 @@
 |---|---|---|
 | RF-AUTH-01 | (retirado en F4b) Registro legacy eliminado con V23; ver RF-AUTH-09/10 | — |
 | RF-AUTH-02 | Enrolamiento TOTP staff: QR → primer código → habilitado + 10 backup codes; pre-2FA hay sesión limitada trial (crear tienda + enrolar + lectura, JWT `mfa=pendiente`, ADR-017); 2FA obligatorio para cobrar/equipar/transferir (CUSTOMER exento, passwordless) | BD + BE |
-| RF-AUTH-03 | Login staff (password + challenge; TOTP/backup si enrolado; JWT 15 min + refresh rotado V8) y CUSTOMER (código + JWT 15 min + refresh 7 días rotado V21); JWT staff con claim `mfa` (completa/pendiente) + deny-list de escritura para pendiente; audiencias disjuntas `tienda-admin` / `tienda-storefront` | BD + BE |
+| RF-AUTH-03 | Login staff (password + challenge; TOTP/backup si enrolado; JWT 60 min + refresh rotado V8, auto-renovado en el front) y CUSTOMER (código + JWT 60 min + refresh 7 días rotado V21); JWT staff con claim `mfa` (completa/pendiente) + deny-list de escritura para pendiente; audiencias disjuntas `tienda-admin` / `tienda-storefront` | BD + BE + FE |
 | RF-AUTH-04 | Lockout: contar intentos, bloquear tras el umbral; respuesta genérica que no revela si el email existe | BD + BE |
 | RF-AUTH-05 | Reuso de refresh rotado revoca la familia entera; logout revoca por sesión/familia; job limpia expiradas | BE |
 | RF-AUTH-06 | Reset de 2FA por admin para usuarios bloqueados (re-enrolar con QR) | BE |
 | RF-AUTH-07 | Verificación de email y recuperación por código vía `tokens_cuenta` (V15: un solo uso, 24h/60min, solo hash); sin email verificado no hay sesión (el enrolamiento sí puede antes) | BD + BE |
-| RF-AUTH-08 | RBAC canónico (ADR-016): SUPER_ADMIN global en `usuario_roles` (solo Ops); por tienda en `tienda_usuarios`: STORE_OWNER (exactamente 1, V22) / ADMIN / OPERATOR; CUSTOMER independiente en `clientes`, fuera de `usuario_roles`. Denegación por defecto + titularidad por recurso | BD + BE |
+| RF-AUTH-08 | RBAC canónico (Fase 2b): ADMIN plataforma en `usuario_roles` (solo Ops, sin front); por tienda en `tienda_usuarios`: STORE_OWNER (exactamente 1, V22) / STAFF; CUSTOMER independiente en `clientes`, fuera de `usuario_roles`. Denegación por defecto + titularidad por recurso | BD + BE |
 | RF-AUTH-09 | (D1) `POST /auth/registro-administrativo`: identidad staff sin permisos; el rol llega solo por equipo o creación de tienda | BE |
-| RF-AUTH-10 | Auth CUSTOMER passwordless: código 6 dígitos (CSPRNG, HMAC), TTL 10 min, 5 intentos sin bloqueo, rate limit por tienda/email e IP, reenvío 60 s; perfil al verificar; flag `auth.customer.enabled` (on tras F4) | BE |
+| RF-AUTH-10 | Auth CUSTOMER con contraseña (Fase 3, ADR-018): registro nombre/correo/contraseña (BCrypt, `password_hash` V26) y login con 401 genérico; cuenta por tienda (`UNIQUE(tienda_id,email)`); JWT + refresh rotado sin cambios; flag `auth.customer.enabled`; email-verificación y lockout pendientes (Fase 4) | BE |
 
 ## RF-STORE — Tienda (solo cliente, `/tienda`)
 
@@ -56,7 +55,7 @@
 
 | ID | Requerimiento | Estado |
 |---|---|---|
-| RF-PAY-01 | Interfaz `PaymentAdapter` (autorizar/capturar/reembolsar); mock con flag `test` primero, Stripe test después (`StripeAdapter`: PaymentIntents + refunds con la llave de la tienda, firma `t,v1` con `whsec`, solo modo `test`, verificado en vivo). Cada tienda registra sus propias credenciales de pasarela (cifradas, solo su `admin` vía `POST /api/admin/pasarelas`); el backend usa las credenciales dinámicas de la tienda del pedido | BD + BE |
+| RF-PAY-01 | Interfaz `PaymentAdapter` (autorizar/capturar/reembolsar); mock con flag `test` primero, Stripe test después (`StripeAdapter`: PaymentIntents + refunds con la llave de la tienda, firma `t,v1` con `whsec`, solo modo `test`, verificado en vivo). Cada tienda registra sus propias credenciales de pasarela (cifradas, solo su `admin` vía `POST /api/tienda/pasarelas`); el backend usa las credenciales dinámicas de la tienda del pedido | BD + BE |
 | RF-PAY-02 | Múltiples intentos por pedido; webhooks autenticados e idempotentes por event-id (V3); evento crudo Stripe traducido al flujo interno (`POST /api/webhooks/pagos/stripe`, con cotejo de monto) | BD + BE |
 | RF-PAY-03 | Reembolsos parciales/totales contra el pago aprobado, sin exceder el saldo | BD + BE |
 
@@ -105,8 +104,9 @@
 | RF-ADMIN-01 | CRUD catálogo (productos, opciones, variantes sin combinaciones ambiguas), colecciones, etiquetas | BE + FE |
 | RF-ADMIN-02 | Inventario por ubicación: entradas/salidas/reservas atómicas con bloqueo; desactivar antes de eliminar ubicación | BD + BE |
 | RF-ADMIN-03 | Operar pedidos, pagos, reembolsos, envíos y cupones; ver auditoría (`registros_auditoria`) | BE + FE |
-| RF-ADMIN-04 | Gestionar equipo (STORE_OWNER/ADMIN/OPERATOR, con resguardo de último OWNER); JWT staff nunca compra en checkout | BE + FE |
+| RF-ADMIN-04 | Gestionar equipo: solo el STORE_OWNER (invita staff, cambia rol, revoca; resetea 2FA); JWT staff nunca compra en checkout | BE + FE |
 | RF-ADMIN-05 | Bandeja de notificaciones por tienda (`notificaciones` V16 + campana WS): listar, badge no-leídas, marcar leída; aislada por tienda | BD + BE |
+| RF-ADMIN-06 | Invitaciones a staff por email (Fase 4, V27): el owner invita, buzón en `/auth/invitaciones/recibidas`, aceptar crea el vínculo; correo por Brevo + enlace con token; sin expiración por ahora | BD + BE |
 
 ## RF-BILL — Facturación de plataforma
 
@@ -123,7 +123,7 @@
 | RNF-SEG-01 | Sin secretos en repo/logs/BD (hash + cifrado, `service_role` solo backend) | Revisión + tests |
 | RNF-SEG-02 | Checkout/Admin `no-store`, `noindex`; CORS restringido; TLS siempre | Headers + config |
 | RNF-SEG-03 | No guardar tarjetas/CVV; dinero solo vía pasarela; PCI fuera de alcance | Revisión |
-| RNF-SEG-04 | Correo (2FA/recuperación) por API HTTPS, nunca SMTP directo (bloqueado en Render free). Proveedor conmutable: Resend (default) o Brevo (`mail.proveedor`, llave por entorno); sin llave, modo log | Config prod |
+| RNF-SEG-04 | Correo (2FA/recuperación) por API HTTPS, nunca SMTP directo (bloqueado en Render free). Proveedor único: Brevo (`mail.brevo.key` por entorno); sin llave, modo log | Config prod |
 | RNF-SEG-05 | Panel de SUPER_ADMIN en ruta ofuscada (`/ops-core-management`), protegida con falso 404 y restricción de IP, solo SUPER_ADMIN. **Excepción deliberada: Shopify no hace esto** (URLs públicas + auth fuerte); aquí simulamos ser los dueños de la plataforma | BE + FE |
 | RNF-REND-01 | Listados paginados; consultas cubiertas por índices (53→55 explícitos); medir antes de optimizar | `EXPLAIN` + stats |
 | RNF-DISP-01 | Dev local + pgAdmin; prod Supabase (backups) + Render; `DATABASE_URL` por entorno | Deploy |

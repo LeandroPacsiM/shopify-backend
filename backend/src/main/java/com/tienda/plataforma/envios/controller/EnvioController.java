@@ -21,7 +21,7 @@ import jakarta.validation.Valid;
 
 /** Admin de tienda: envíos; tracking sin JWT, autenticado con firma HMAC del transportista (RF-SHIP). */
 @RestController
-@Tag(name = "Admin envíos", description = "Despachos y tracking")
+@Tag(name = "Tienda envíos", description = "Despachos y tracking")
 public class EnvioController {
 
 	private final EnvioService envioService;
@@ -32,7 +32,7 @@ public class EnvioController {
 		this.trackingWebhookService = trackingWebhookService;
 	}
 
-	@PostMapping("/api/admin/pedidos/{id}/envios")
+	@PostMapping("/api/tienda/pedidos/{id}/envios")
 	@Operation(summary = "Crea un envío parcial validando topes por línea")
 	public EnvioResponse crear(@PathVariable Long id, @Valid @RequestBody CrearEnvioRequest req) {
 		return envioService.crear(tiendaId(), id, req);

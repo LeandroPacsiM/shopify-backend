@@ -12,9 +12,13 @@ public record CarritoResponse(
 
 	public record LineaResponse(
 			Long varianteId,
+			/** Título del producto (publicado) que ve el cliente. */
+			String productoTitulo,
 			String sku,
 			Integer cantidad,
 			BigDecimal precioUnitario,
-			BigDecimal total) {
+			BigDecimal total,
+			/** Stock vendible de la variante (null si no controla stock). */
+			Integer vendible) {
 	}
 }

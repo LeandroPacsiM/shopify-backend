@@ -27,10 +27,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
-/** Admin de tienda: equipo y reseteo de 2FA (RF-ADMIN-04, RF-AUTH-06). Solo `admin`. */
+/** Equipo de la tienda (RF-ADMIN-04): solo el STORE_OWNER gestiona e invita (como `staff`); reseteo de 2FA (RF-AUTH-06). */
 @RestController
-@RequestMapping("/api/admin/usuarios")
-@Tag(name = "Admin usuarios", description = "Equipo de la tienda y reseteo de 2FA")
+@RequestMapping("/api/tienda/usuarios")
+@Tag(name = "Tienda usuarios", description = "Equipo de la tienda y reseteo de 2FA")
 public class AdminUsuarioController {
 
 	private final AuthService authService;
@@ -42,19 +42,19 @@ public class AdminUsuarioController {
 	}
 
 	@GetMapping
-	@Operation(summary = "Lista admin y operadores de la tienda")
+	@Operation(summary = "Lista el equipo de la tienda (owner + staff)")
 	public List<MiembroResponse> listar() {
 		return equipo.listar(tiendaId());
 	}
 
 	@PostMapping
-	@Operation(summary = "Agrega un usuario registrado a la tienda con un rol")
+	@Operation(summary = "Agrega un usuario registrado a la tienda (rol fijo staff)")
 	public MiembroResponse agregar(@Valid @RequestBody AgregarMiembroRequest req) {
 		return equipo.agregar(tiendaId(), req);
 	}
 
 	@PatchMapping("/{id}/rol")
-	@Operation(summary = "Cambia el rol de un miembro (la tienda conserva un admin)")
+	@Operation(summary = "Cambia el rol de un miembro (solo staff; el owner solo cambia por transferencia)")
 	public MiembroResponse cambiarRol(@PathVariable Long id, @Valid @RequestBody CambiarRolRequest req) {
 		return equipo.cambiarRol(tiendaId(), id, req.rol());
 	}
@@ -79,7 +79,7 @@ public class AdminUsuarioController {
 		if (tiendaId == null) {
 			throw new NoAutorizadoException("sin tienda");
 		}
-		authService.resetTotpPorAdmin(actorId, id, tiendaId);
+		authService.resetTotpPorOwner(actorId, id, tiendaId);
 	}
 
 	private Long tiendaId() {

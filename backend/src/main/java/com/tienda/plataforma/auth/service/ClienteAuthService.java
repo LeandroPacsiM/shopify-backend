@@ -1,47 +1,40 @@
 package com.tienda.plataforma.auth.service;
 
-import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.Base64;
-import java.util.List;
 import java.util.UUID;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tienda.plataforma.auth.entity.ClienteSesion;
-import com.tienda.plataforma.auth.entity.CodigoCliente;
 import com.tienda.plataforma.auth.repository.ClienteSesionRepository;
 import com.tienda.plataforma.auth.repository.CodigoClienteRepository;
 import com.tienda.plataforma.shared.exception.ConflictoException;
 import com.tienda.plataforma.shared.exception.NoAutorizadoException;
 import com.tienda.plataforma.shared.exception.NoEncontradoException;
 import com.tienda.plataforma.shared.exception.SolicitudInvalidaException;
-import com.tienda.plataforma.shared.exception.TasaExcedidaException;
-import com.tienda.plataforma.shared.mail.MailService;
-import com.tienda.plataforma.shared.security.HmacService;
 import com.tienda.plataforma.shared.security.JwtService;
 import com.tienda.plataforma.tenants.entity.Cliente;
 import com.tienda.plataforma.tenants.entity.Tienda;
 import com.tienda.plataforma.tenants.repository.ClienteRepository;
 import com.tienda.plataforma.tenants.repository.TiendaRepository;
 
-import jakarta.persistence.EntityManager;
-
 /**
- * RF-AUTH-10 (objetivo B, ADR-016): passwordless CUSTOMER por código de
- * email. El perfil nace al verificar (D3), nunca al solicitar. Inerte con
- * `auth.customer.enabled=false` (404). Nunca loguea códigos.
+ * RF-AUTH-10 (Fase 3): CUSTOMER con registro normal (nombre/correo/
+ * contrasena). La cuenta pertenece a una sola tienda
+ * (UNIQUE(tienda_id,email)): el mismo email en otra tienda es otra
+ * cuenta con otra contrasena. Inerte con `auth.customer.enabled=false`
+ * (404). Nunca loguea contrasenas. Verificacion de email y lockout
+ * pendientes (Fase 4, Brevo).
  */
 @Service
 public class ClienteAuthService {
@@ -49,48 +42,26 @@ public class ClienteAuthService {
 	public static final long REFRESH_DIAS = 7;
 	public static final Duration LIMPIEZA_GRACIA = Duration.ofDays(7);
 
-	private static final Logger LOG = LoggerFactory.getLogger(ClienteAuthService.class);
-
 	private final boolean habilitado;
-	private final int ttlMinutos;
-	private final int intentosMax;
-	private final int maxHoraCuenta;
-	private final int maxHoraIp;
-	private final long reenvioSegundos;
 	private final ClienteRepository clientes;
 	private final TiendaRepository tiendas;
 	private final CodigoClienteRepository codigos;
 	private final ClienteSesionRepository sesiones;
-	private final MailService correo;
+	private final PasswordEncoder passwords;
 	private final JwtService jwtService;
-	private final HmacService hmac;
-	private final EntityManager entityManager;
 	private final SecureRandom aleatorio = new SecureRandom();
 
 	public ClienteAuthService(@Value("${auth.customer.enabled:false}") boolean habilitado,
-			@Value("${cliente.codigo.ttl-minutos:10}") int ttlMinutos,
-			@Value("${cliente.codigo.intentos-max:5}") int intentosMax,
-			@Value("${cliente.codigo.max-hora-cuenta:5}") int maxHoraCuenta,
-			@Value("${cliente.codigo.max-hora-ip:30}") int maxHoraIp,
-			@Value("${cliente.codigo.reenvio-segundos:60}") long reenvioSegundos,
 			ClienteRepository clientes, TiendaRepository tiendas,
 			CodigoClienteRepository codigos, ClienteSesionRepository sesiones,
-			MailService correo,
-			JwtService jwtService, HmacService hmac, EntityManager entityManager) {
+			PasswordEncoder passwords, JwtService jwtService) {
 		this.habilitado = habilitado;
-		this.ttlMinutos = ttlMinutos;
-		this.intentosMax = intentosMax;
-		this.maxHoraCuenta = maxHoraCuenta;
-		this.maxHoraIp = maxHoraIp;
-		this.reenvioSegundos = reenvioSegundos;
 		this.clientes = clientes;
 		this.tiendas = tiendas;
 		this.codigos = codigos;
 		this.sesiones = sesiones;
-		this.correo = correo;
+		this.passwords = passwords;
 		this.jwtService = jwtService;
-		this.hmac = hmac;
-		this.entityManager = entityManager;
 	}
 
 	public record SesionClienteEmitida(String access, String refreshPlano, Long clienteId, Long tiendaId) {
@@ -107,145 +78,69 @@ public class ClienteAuthService {
 	}
 
 	/**
-	 * Emite un código (invalida pendientes). Límites atómicos en la misma TX:
-	 * fila de IP bajo lock, conteo por cuenta y ventana, intervalo de reenvío.
+	 * Crea la cuenta en la tienda y emite sesion. 409 si el email ya tiene
+	 * cuenta en ESA tienda (en otra tienda es otra cuenta).
 	 */
 	@Transactional
-	public void solicitar(String tiendaSlug, String email, String ip) {
+	public SesionClienteEmitida registrar(String tiendaSlug, String nombre, String email,
+			String password, String ip, String agente) {
 		exigirHabilitado();
 		Tienda tienda = tiendas.findBySlug(tiendaSlug.trim().toLowerCase())
 				.orElseThrow(() -> new NoEncontradoException("tienda"));
 		String mail = normalizar(email);
-		Instant ahora = Instant.now();
-
-		// Serializa emisores concurrentes para la misma cuenta.
-		entityManager.createNativeQuery("SELECT pg_advisory_xact_lock(hashtext(:k))")
-				.setParameter("k", "cliente_codigo:" + tienda.getId() + ":" + mail)
-				.getSingleResult();
-
-		if (ip != null && !ip.isBlank()) {
-			Instant ventana = ahora.truncatedTo(ChronoUnit.HOURS);
-			InetAddress direccion;
-			try {
-				direccion = InetAddress.getByName(ip.trim());
-			} catch (Exception e) {
-				throw new SolicitudInvalidaException("ip inválida");
-			}
-			// Upsert atómico en una sentencia (Hibernate no compara
-			// inet=varchar en consultas derivadas). Devuelve el contador.
-			int contador = ((Number) entityManager.createNativeQuery(
-					"INSERT INTO cliente_limite_ip (ip, ventana, contador)"
-							+ " VALUES (CAST(:ip AS inet), :ventana, 1)"
-							+ " ON CONFLICT (ip, ventana) DO UPDATE SET contador ="
-							+ " cliente_limite_ip.contador + 1 RETURNING contador")
-					.setParameter("ip", direccion.getHostAddress())
-					.setParameter("ventana", ventana)
-					.getSingleResult()).intValue();
-			if (contador > maxHoraIp) {
-				throw new TasaExcedidaException("límite de solicitudes excedido");
-			}
+		if (password == null || password.length() < 8 || password.length() > 100) {
+			throw new SolicitudInvalidaException("contrasena invalida");
 		}
-
-		List<CodigoCliente> pendientes = codigos
-				.findByTiendaIdAndEmailAndUsadoEnIsNullOrderByCreadoEnDesc(tienda.getId(), mail);
-		if (codigos.countByTiendaIdAndEmailAndCreadoEnAfter(tienda.getId(), mail,
-				ahora.minusSeconds(3600)) >= maxHoraCuenta) {
-			throw new TasaExcedidaException("límite de solicitudes excedido");
+		if (clientes.findByTiendaIdAndEmail(tienda.getId(), mail).isPresent()) {
+			throw new ConflictoException("cuenta existente");
 		}
-		if (!pendientes.isEmpty() && pendientes.get(0).getCreadoEn()
-				.isAfter(ahora.minusSeconds(reenvioSegundos))) {
-			throw new TasaExcedidaException("espera antes de reenviar");
+		Cliente cliente = new Cliente();
+		cliente.setTienda(tienda);
+		cliente.setEmail(mail);
+		if (nombre != null && !nombre.isBlank()) {
+			cliente.setNombre(nombre.trim());
 		}
-		for (CodigoCliente previo : pendientes) {
-			previo.consumir(ahora);
-			codigos.save(previo);
-		}
-
-		String plano = generarCodigoPlano();
-		CodigoCliente codigo = new CodigoCliente();
-		codigo.setTienda(tienda);
-		codigo.setEmail(mail);
-		codigo.setCliente(clientes.findByTiendaIdAndEmail(tienda.getId(), mail).orElse(null));
-		codigo.setCodigoHmac(hmac.hmac(plano));
-		codigo.setExpiraEn(ahora.plusSeconds(ttlMinutos * 60L));
-		codigo.setIp(ip);
-		codigos.save(codigo);
+		cliente.setAceptaMarketing(false);
+		cliente.setPasswordHash(passwords.encode(password));
 		try {
-			correo.enviar(mail, "Tu código de acceso",
-					"<p>Usa este código para entrar (vale " + ttlMinutos + " min):</p><p><code>"
-							+ plano + "</code></p>");
-		} catch (Exception e) {
-			LOG.warn("código customer no enviado a tienda {}", tienda.getId());
+			clientes.save(cliente);
+		} catch (DataIntegrityViolationException e) {
+			throw new ConflictoException("cuenta existente");
 		}
+		return emitirSesion(cliente, UUID.randomUUID(), ip, agente);
 	}
 
 	/**
-	 * Verifica bajo bloqueo (intentos + consumo + creación de perfil en una
-	 * TX). Tras agotar intentos el código muere; pedir otro no bloquea
-	 * la cuenta (D3).
+	 * Login con email+contrasena. 401 generico siempre (no revela si el
+	 * email existe ni si la cuenta es del flujo anterior sin contrasena).
 	 */
 	@Transactional
-	public SesionClienteEmitida verificar(String tiendaSlug, String email, String codigoPlano,
+	public SesionClienteEmitida login(String tiendaSlug, String email, String password,
 			String ip, String agente) {
 		exigirHabilitado();
 		Tienda tienda = tiendas.findBySlug(tiendaSlug.trim().toLowerCase())
 				.orElseThrow(() -> new NoEncontradoException("tienda"));
 		String mail = normalizar(email);
-		Instant ahora = Instant.now();
-
-		CodigoCliente codigo = codigos
-				.findTopByTiendaIdAndEmailAndUsadoEnIsNullOrderByCreadoEnDesc(
-						tienda.getId(), mail)
-				.orElseThrow(() -> new NoAutorizadoException("código inválido"));
-		if (!codigo.vigente(ahora) || codigo.getIntentos() >= intentosMax) {
-			codigo.consumir(ahora);
-			codigos.save(codigo);
-			throw new NoAutorizadoException("código inválido");
+		Cliente cliente = clientes.findByTiendaIdAndEmail(tienda.getId(), mail).orElse(null);
+		if (cliente == null || cliente.getPasswordHash() == null || password == null
+				|| !passwords.matches(password, cliente.getPasswordHash())) {
+			throw new NoAutorizadoException("credenciales invalidas");
 		}
-		if (!hmac.coincide(codigoPlano.trim(), codigo.getCodigoHmac())) {
-			codigo.setIntentos(codigo.getIntentos() + 1);
-			if (codigo.getIntentos() >= intentosMax) {
-				codigo.consumir(ahora);
-			}
-			codigos.save(codigo);
-			throw new NoAutorizadoException("código inválido");
-		}
-		codigo.consumir(ahora);
-		codigos.save(codigo);
-
-		Cliente cliente = clientes.findByTiendaIdAndEmail(tienda.getId(), mail)
-				.orElseGet(() -> crearPerfil(tienda, mail));
-		codigo.setCliente(cliente);
-		codigos.save(codigo);
 		return emitirSesion(cliente, UUID.randomUUID(), ip, agente);
 	}
 
-	private Cliente crearPerfil(Tienda tienda, String mail) {
-		Cliente cliente = new Cliente();
-		cliente.setTienda(tienda);
-		cliente.setEmail(mail);
-		cliente.setAceptaMarketing(false);
-		try {
-			return clientes.save(cliente);
-		} catch (DataIntegrityViolationException e) {
-			// Carrera: otro request creó el perfil; reutilizarlo.
-			return clientes.findByTiendaIdAndEmail(tienda.getId(), mail)
-					.orElseThrow(() -> new ConflictoException("perfil en conflicto"));
-		}
-	}
-
-	/** Reusar refresh revoca la familia; el 401 no revierte esa revocación. */
+	/** Reusar refresh revoca la familia; el 401 no revierte esa revocacion. */
 	@Transactional(noRollbackFor = NoAutorizadoException.class)
 	public SesionClienteEmitida refresh(String refreshPlano, String ip, String agente) {
 		exigirHabilitado();
 		ClienteSesion sesion = sesiones.findByTokenHash(sha256(refreshPlano.trim()))
-				.orElseThrow(() -> new NoAutorizadoException("sesión inválida"));
+				.orElseThrow(() -> new NoAutorizadoException("sesion invalida"));
 		if (sesion.getReemplazadoPor() != null) {
 			revocarFamilia(sesion.getFamiliaId(), "reuso");
-			throw new NoAutorizadoException("sesión inválida");
+			throw new NoAutorizadoException("sesion invalida");
 		}
 		if (!sesion.vigente(Instant.now())) {
-			throw new NoAutorizadoException("sesión inválida");
+			throw new NoAutorizadoException("sesion invalida");
 		}
 		SesionClienteEmitida nueva = emitirSesion(sesion.getCliente(), sesion.getFamiliaId(),
 				ip, agente);
@@ -299,17 +194,12 @@ public class ClienteAuthService {
 		}
 	}
 
-	/** Purga códigos vencidos a diario; sesiones con la gracia de reuso (7d). */
+	/** Purga codigos vencidos a diario; sesiones con la gracia de reuso (7d). */
 	@Scheduled(cron = "0 20 3 * * *")
 	@Transactional
 	public void limpiarExpirados() {
 		codigos.deleteByExpiraEnBefore(Instant.now());
 		sesiones.deleteByExpiraEnBefore(Instant.now().minus(LIMPIEZA_GRACIA));
-	}
-
-	/** CSPRNG: 6 dígitos. Protegido para fijarlo en tests. */
-	protected String generarCodigoPlano() {
-		return String.format("%06d", aleatorio.nextInt(1_000_000));
 	}
 
 	private String generarRefresh() {

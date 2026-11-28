@@ -22,7 +22,7 @@ como V11, `tipo` sin CHECK, referencia lógica `entidad/entidad_id`,
 `datos` JSONB sin secretos, `leida_en`). `NotificacionService.notificar`
 persiste en la TX del llamante (como la auditoría) y además emite por WS
 con el `id` de la fila. Bandeja por tienda (admin/operador comparten
-inbox): `GET /api/admin/notificaciones`, `GET .../no-leidas`,
+inbox): `GET /api/tienda/notificaciones`, `GET .../no-leidas`,
 `PATCH .../{id}/leer`; aviso ajeno = 404. Tipos unificados en
 constantes (se suman `pedido_cancelado`, `pedido_entregado` a los 3
 existentes).

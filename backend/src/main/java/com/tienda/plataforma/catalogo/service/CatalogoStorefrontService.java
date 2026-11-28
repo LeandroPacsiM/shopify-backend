@@ -12,6 +12,7 @@ import com.tienda.plataforma.catalogo.dto.ProductoCardResponse;
 import com.tienda.plataforma.catalogo.dto.ProductoDetalleResponse;
 import com.tienda.plataforma.catalogo.dto.ColeccionResponse;
 import com.tienda.plataforma.catalogo.dto.EtiquetaResponse;
+import com.tienda.plataforma.catalogo.dto.ImagenResponse;
 import com.tienda.plataforma.catalogo.dto.VarianteResponse;
 import com.tienda.plataforma.catalogo.entity.ColeccionProducto;
 import com.tienda.plataforma.catalogo.entity.Producto;
@@ -20,6 +21,7 @@ import com.tienda.plataforma.catalogo.repository.ColeccionProductoRepository;
 import com.tienda.plataforma.catalogo.repository.ColeccionRepository;
 import com.tienda.plataforma.catalogo.repository.EtiquetaRepository;
 import com.tienda.plataforma.catalogo.repository.ProductoEtiquetaRepository;
+import com.tienda.plataforma.catalogo.repository.ProductoImagenRepository;
 import com.tienda.plataforma.catalogo.repository.ProductoRepository;
 import com.tienda.plataforma.catalogo.repository.ProductoVarianteRepository;
 import com.tienda.plataforma.shared.exception.NoEncontradoException;
@@ -38,23 +40,29 @@ public class CatalogoStorefrontService {
 
 	private final ProductoRepository productos;
 	private final ProductoVarianteRepository variantes;
+	private final ProductoImagenRepository imagenes;
 	private final ResenaRepository resenas;
 	private final ColeccionRepository colecciones;
 	private final ColeccionProductoRepository asignaciones;
 	private final EtiquetaRepository etiquetas;
 	private final ProductoEtiquetaRepository etiquetados;
+	private final com.tienda.plataforma.inventario.service.StockVendibleService stock;
 
 	public CatalogoStorefrontService(ProductoRepository productos,
-			ProductoVarianteRepository variantes, ResenaRepository resenas,
+			ProductoVarianteRepository variantes, ProductoImagenRepository imagenes,
+			ResenaRepository resenas,
 			ColeccionRepository colecciones, ColeccionProductoRepository asignaciones,
-			EtiquetaRepository etiquetas, ProductoEtiquetaRepository etiquetados) {
+			EtiquetaRepository etiquetas, ProductoEtiquetaRepository etiquetados,
+			com.tienda.plataforma.inventario.service.StockVendibleService stock) {
 		this.productos = productos;
 		this.variantes = variantes;
+		this.imagenes = imagenes;
 		this.resenas = resenas;
 		this.colecciones = colecciones;
 		this.asignaciones = asignaciones;
 		this.etiquetas = etiquetas;
 		this.etiquetados = etiquetados;
+		this.stock = stock;
 	}
 
 	@Transactional(readOnly = true)
@@ -78,13 +86,13 @@ public class CatalogoStorefrontService {
 		final Long filtroEtiqueta = etiquetaId;
 		return productos.findByTiendaIdAndEstado(tiendaId, Producto.ACTIVO).stream()
 				.filter(p -> filtro == null || filtro.isEmpty()
-						|| p.getTitulo().toLowerCase(Locale.ROOT).contains(filtro))
+						|| p.getTituloPublicado().toLowerCase(Locale.ROOT).contains(filtro))
 				.filter(p -> filtroEtiqueta == null || etiquetados
 						.findByProductoIdAndEtiquetaId(p.getId(), filtroEtiqueta).isPresent())
 				.sorted(Comparator.comparing(Producto::getId))
 				.limit(tope)
-				.map(p -> new ProductoCardResponse(p.getId(), p.getTitulo(), p.getSlug(),
-						precioDesde(p.getId())))
+				.map(p -> new ProductoCardResponse(p.getId(), p.getTituloPublicado(), p.getSlug(),
+						precioDesde(p.getId()), portada(p.getId())))
 				.toList();
 	}
 
@@ -95,16 +103,19 @@ public class CatalogoStorefrontService {
 						&& Producto.ACTIVO.equals(p.getEstado()))
 				.orElseThrow(() -> new NoEncontradoException("producto"));
 		List<VarianteResponse> activas = variantes.findByProductoId(producto.getId()).stream()
-				.filter(v -> Boolean.TRUE.equals(v.getActivo()))
+				.filter(v -> "PUBLICADO".equals(v.getEstado())
+						&& Boolean.TRUE.equals(v.getActivoPublicado())
+						&& v.getPrecioPublicado() != null)
 				.sorted(Comparator.comparing(ProductoVariante::getId))
-				.map(VarianteResponse::de)
+				.map(v -> VarianteResponse.dePublicada(v, stock.vendiblePublico(v.getId())))
 				.toList();
 		List<String> tags = etiquetados.findByProductoId(producto.getId()).stream()
 				.map(fila -> fila.getEtiqueta().getSlug())
 				.sorted()
 				.toList();
-		return new ProductoDetalleResponse(producto.getId(), producto.getTitulo(),
-				producto.getSlug(), producto.getDescripcion(), activas, tags);
+		return new ProductoDetalleResponse(producto.getId(), producto.getTituloPublicado(),
+				producto.getSlug(), producto.getDescripcionPublicada(), activas, tags,
+				imagenes(producto.getId()));
 	}
 
 	/** RF-REV-01: públicamente solo reseñas aprobadas, sin datos del autor. */
@@ -143,7 +154,7 @@ public class CatalogoStorefrontService {
 				.filter(p -> p.getTienda().getId().equals(tiendaId)
 						&& Producto.ACTIVO.equals(p.getEstado()))
 				.map(p -> new ProductoCardResponse(p.getId(), p.getTitulo(), p.getSlug(),
-						precioDesde(p.getId())))
+						precioDesde(p.getId()), portada(p.getId())))
 				.toList();
 	}
 
@@ -162,9 +173,22 @@ public class CatalogoStorefrontService {
 	}
 
 	private BigDecimal precioDesde(Long productoId) {		return variantes.findByProductoId(productoId).stream()
-				.filter(v -> Boolean.TRUE.equals(v.getActivo()) && v.getPrecio() != null)
-				.map(ProductoVariante::getPrecio)
+				.filter(v -> "PUBLICADO".equals(v.getEstado())
+						&& Boolean.TRUE.equals(v.getActivoPublicado())
+						&& v.getPrecioPublicado() != null)
+				.map(ProductoVariante::getPrecioPublicado)
 				.min(Comparator.naturalOrder())
 				.orElse(null);
+	}
+
+	/** Portada PUBLICADO (V36): marcada vigente, o primera por posición. */
+	private String portada(Long productoId) {
+		List<ImagenResponse> todas = imagenes.listarPublicadas(productoId);
+		return todas.stream().filter(i -> Boolean.TRUE.equals(i.esPortada())).map(i -> i.url())
+				.findFirst().orElseGet(() -> todas.stream().map(i -> i.url()).findFirst().orElse(null));
+	}
+
+	private List<ImagenResponse> imagenes(Long productoId) {
+		return imagenes.listarPublicadas(productoId);
 	}
 }

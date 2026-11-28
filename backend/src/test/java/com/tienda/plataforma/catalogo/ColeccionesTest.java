@@ -33,7 +33,7 @@ import com.tienda.plataforma.tenants.entity.TiendaUsuario;
 import com.tienda.plataforma.tenants.repository.TiendaRepository;
 import com.tienda.plataforma.tenants.repository.TiendaUsuarioRepository;
 
-/** Colecciones: admin asigna productos propios; el público filtra por tienda. */
+/** Colecciones: el owner asigna productos propios; el público filtra por tienda. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -57,7 +57,7 @@ class ColeccionesTest {
 
 	Tienda tienda;
 	Producto producto;
-	String jwtAdmin;
+	String jwtOwner;
 
 	@BeforeEach
 	void fixtures() {
@@ -68,13 +68,13 @@ class ColeccionesTest {
 		tienda.setActiva(true);
 		tiendas.save(tienda);
 
-		Usuario admin = nuevoUsuario("ka-" + tag);
+		Usuario owner = nuevoUsuario("ka-" + tag);
 		TiendaUsuario v = new TiendaUsuario();
 		v.setTienda(tienda);
-		v.setUsuario(admin);
-		v.setRolTienda(TiendaUsuario.ADMIN);
+		v.setUsuario(owner);
+		v.setRolTienda(TiendaUsuario.STORE_OWNER);
 		vinculos.save(v);
-		jwtAdmin = jwtService.acceso(admin.getId(), List.of("admin"));
+		jwtOwner = jwtService.acceso(owner.getId(), List.of());
 
 		producto = new Producto();
 		producto.setTienda(tienda);
@@ -91,32 +91,32 @@ class ColeccionesTest {
 	}
 
 	@Test
-	void adminCreaAsignaPublicaYQuita() throws Exception {
+	void ownerCreaAsignaPublicaYQuita() throws Exception {
 		String slugCol = "col-" + UUID.randomUUID().toString().substring(0, 8);
-		String creada = mvc.perform(post("/api/admin/colecciones")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		String creada = mvc.perform(post("/api/tienda/colecciones")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"titulo\":\" (" + slugCol + ")\",\"slug\":\"" + slugCol + "\"}"))
 				.andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString();
 		long coleccionId = ((Number) com.jayway.jsonpath.JsonPath.read(creada, "$.id")).longValue();
-		mvc.perform(post("/api/admin/colecciones")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/colecciones")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"titulo\":\"Otra\",\"slug\":\"" + slugCol + "\"}"))
 				.andExpect(status().isConflict());
 
 		String asignar = "{\"productoId\":" + producto.getId() + ",\"posicion\":1}";
-		mvc.perform(post("/api/admin/colecciones/{id}/productos", coleccionId)
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/colecciones/{id}/productos", coleccionId)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(asignar))
 				.andExpect(status().isOk());
-		mvc.perform(post("/api/admin/colecciones/{id}/productos", coleccionId)
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/colecciones/{id}/productos", coleccionId)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(asignar))
@@ -131,8 +131,8 @@ class ColeccionesTest {
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].slug").value(producto.getSlug()));
 
-		mvc.perform(delete("/api/admin/colecciones/{id}/productos/{p}", coleccionId, producto.getId())
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(delete("/api/tienda/colecciones/{id}/productos/{p}", coleccionId, producto.getId())
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isNoContent());
 		mvc.perform(get("/api/storefront/{slug}/colecciones", tienda.getSlug()))
@@ -156,8 +156,8 @@ class ColeccionesTest {
 		productos.save(ajeno);
 
 		String slugCol = "colx-" + tag;
-		String creada = mvc.perform(post("/api/admin/colecciones")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		String creada = mvc.perform(post("/api/tienda/colecciones")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"titulo\":\"X\",\"slug\":\"" + slugCol + "\"}"))
@@ -165,15 +165,15 @@ class ColeccionesTest {
 				.andReturn().getResponse().getContentAsString();
 		long coleccionId = ((Number) com.jayway.jsonpath.JsonPath.read(creada, "$.id")).longValue();
 
-		mvc.perform(post("/api/admin/colecciones/{id}/productos", coleccionId)
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/colecciones/{id}/productos", coleccionId)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"productoId\":" + ajeno.getId() + "}"))
 				.andExpect(status().isNotFound());
 
-		mvc.perform(patch("/api/admin/colecciones/{id}", coleccionId)
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(patch("/api/tienda/colecciones/{id}", coleccionId)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"activo\":false}"))

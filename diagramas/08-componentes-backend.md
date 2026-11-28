@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     WEB["Web / SPA"] --> SEC["Security filter chain<br/>JWT + tenant + 2FA"]
-    SEC --> CTL["Controllers<br/>/auth · /api/storefront<br/>/api/checkout · /api/admin<br/>/api/ops · /api/webhooks"]
+    SEC --> CTL["Controllers<br/>/auth · /api/storefront<br/>/api/checkout · /api/tienda<br/>/api/ops · /api/webhooks"]
     CTL --> SRV["Services<br/>transacciones y reglas"]
     SRV --> REP["Repositories<br/>Spring Data JPA"]
     REP --> DB[("PostgreSQL")]

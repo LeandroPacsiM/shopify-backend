@@ -16,8 +16,8 @@ import com.tienda.plataforma.tenants.repository.TiendaRepository;
 import com.tienda.plataforma.tenants.repository.TiendaUsuarioRepository;
 
 /**
- * Solo salas /topic/tienda/{id} y solo miembros (admin/operador de la tienda).
- * super_admin NO entra a salas de tiendas (RF-TENANT-03).
+ * Solo salas /topic/tienda/{id} y solo miembros (owner/staff de la tienda).
+ * admin (plataforma) NO entra a salas de tiendas (RF-TENANT-03).
  */
 @Component
 public class WsTenantInterceptor implements ChannelInterceptor {
@@ -49,7 +49,7 @@ public class WsTenantInterceptor implements ChannelInterceptor {
 			return null;
 		}
 		List<String> roles = (List<String>) sesion.getOrDefault("roles", List.of());
-		if (roles.contains("super_admin")) {
+		if (roles.contains("admin")) {
 			return null;
 		}
 		Long tiendaId;

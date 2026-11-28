@@ -131,8 +131,7 @@
 					<systemPropertyVariables>
 						<spring.datasource.url>jdbc:postgresql://localhost:5432/shopify_db_test</spring.datasource.url>
 						<spring.profiles.active>test</spring.profiles.active>
-						<mail.proveedor>resend</mail.proveedor>
-						<mail.resend.key> </mail.resend.key>
+						<mail.proveedor>brevo</mail.proveedor>
 						<mail.brevo.key> </mail.brevo.key>
 						<!-- Tope de contextos Spring vivos (máx 4 pools Hikari ≈ 40 conns):
 							debe ir aquí como system property, NO en application-test.properties

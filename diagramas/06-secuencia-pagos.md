@@ -61,7 +61,7 @@ sequenceDiagram
     participant Ad as PaymentAdapter
     participant D as PostgreSQL
 
-    A->>C: POST /api/admin/pagos/:id/reembolsos (monto, motivo, Idempotency-Key)
+    A->>C: POST /api/tienda/pagos/:id/reembolsos (monto, motivo, Idempotency-Key)
     C->>P: valida tenant y clave idempotente
     P->>D: TX corta: lock pedido/pago; reserva saldo y persiste reembolso pendiente + clave
     P->>Ad: reembolsar (credenciales + misma clave idempotente)

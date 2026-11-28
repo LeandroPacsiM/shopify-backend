@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { misTiendas } from '../features/auth/api';
 import type { MiTienda } from '../features/auth/api';
+import { etiquetaRolTienda, fijarSlugActivo } from '../features/equipo/api';
 import { useAuth } from '../features/auth/AuthContext';
 import AdminShell from '../shared/components/AdminShell';
 
 /** Mis tiendas: membresías del comerciante (funciona en trial). */
 export default function TiendasPage() {
   const { accessToken, restaurando } = useAuth();
+  const nav = useNavigate();
   const [tiendas, setTiendas] = useState<MiTienda[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,6 +22,11 @@ export default function TiendasPage() {
 
   if (restaurando) return <p className="muted">Restaurando sesión…</p>;
   if (!accessToken) return <Navigate to="/login" replace />;
+
+  function trabajarAqui(slug: string) {
+    fijarSlugActivo(slug);
+    nav('/tienda', { replace: true });
+  }
 
   return (
     <AdminShell>
@@ -45,7 +52,16 @@ export default function TiendasPage() {
             {tiendas.map((t) => (
               <li key={t.id}>
                 <b>{t.nombre}</b> <span className="mono small">{t.slug}</span>{' '}
-                <span className="muted small">{t.rolTienda} · {t.activa ? 'activa' : 'suspendida'}</span>
+                <span className="muted small">
+                  {etiquetaRolTienda(t.rolTienda)} · {t.activa ? 'activa' : 'suspendida'}
+                </span>{' '}
+                <button
+                  className="btn"
+                  style={{ width: 'auto' }}
+                  onClick={() => trabajarAqui(t.slug)}
+                >
+                  Trabajar aquí
+                </button>
               </li>
             ))}
           </ul>

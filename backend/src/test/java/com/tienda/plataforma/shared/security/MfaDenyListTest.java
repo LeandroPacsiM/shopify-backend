@@ -30,7 +30,7 @@ import com.warrenstrange.googleauth.GoogleAuthenticator;
 
 /**
  * Fase 3 (ADR-017): deny-list de la sesión limitada (`mfa=pendiente`).
- * Lee (GETs) pero toda escritura bajo `/api/admin/**` es 403; Ops ni
+ * Lee (GETs) pero toda escritura bajo `/api/tienda/**` es 403; Ops ni
  * siquiera la mira (sin roles). Tras enrolar, el JWT completo escribe.
  */
 @SpringBootTest
@@ -88,35 +88,35 @@ class MfaDenyListTest {
 	@Test
 	void limitadaLeePeroNoEscribeEnAdmin() throws Exception {
 		// Lectura: permitida (es STORE_OWNER de su tienda).
-		mvc.perform(get("/api/admin/productos")
+		mvc.perform(get("/api/tienda/productos")
 				.header("Authorization", "Bearer " + jwtLimitado)
 				.header("X-Tienda-Slug", slug))
 				.andExpect(status().isOk());
-		mvc.perform(get("/api/admin/facturacion")
+		mvc.perform(get("/api/tienda/facturacion")
 				.header("Authorization", "Bearer " + jwtLimitado)
 				.header("X-Tienda-Slug", slug))
 				.andExpect(status().isOk());
 
 		// Escritura: 403 en catálogo, equipo, cobros y propiedad.
-		mvc.perform(post("/api/admin/productos")
+		mvc.perform(post("/api/tienda/productos")
 				.contentType(MediaType.APPLICATION_JSON)
 				.header("Authorization", "Bearer " + jwtLimitado)
 				.header("X-Tienda-Slug", slug)
 				.content("{\"titulo\":\"Café\",\"slug\":\"cafe\"}"))
 				.andExpect(status().isForbidden());
-		mvc.perform(post("/api/admin/usuarios")
+		mvc.perform(post("/api/tienda/usuarios")
 				.contentType(MediaType.APPLICATION_JSON)
 				.header("Authorization", "Bearer " + jwtLimitado)
 				.header("X-Tienda-Slug", slug)
-				.content("{\"email\":\"otro@example.com\",\"rol\":\"operador\"}"))
+				.content("{\"email\":\"otro@example.com\",\"rol\":\"staff\"}"))
 				.andExpect(status().isForbidden());
-		mvc.perform(post("/api/admin/facturacion/suscribir")
+		mvc.perform(post("/api/tienda/facturacion/suscribir")
 				.contentType(MediaType.APPLICATION_JSON)
 				.header("Authorization", "Bearer " + jwtLimitado)
 				.header("X-Tienda-Slug", slug)
 				.content("{\"plan\":\"mensual\"}"))
 				.andExpect(status().isForbidden());
-		mvc.perform(patch("/api/admin/tienda/propietario")
+		mvc.perform(patch("/api/tienda/tienda/propietario")
 				.contentType(MediaType.APPLICATION_JSON)
 				.header("Authorization", "Bearer " + jwtLimitado)
 				.header("X-Tienda-Slug", slug)
@@ -148,7 +148,7 @@ class MfaDenyListTest {
 				null, null);
 		assertFalse(jwtService.esMfaPendiente(jwtService.verificarStaff(completa.accessToken())));
 
-		mvc.perform(post("/api/admin/productos")
+		mvc.perform(post("/api/tienda/productos")
 				.contentType(MediaType.APPLICATION_JSON)
 				.header("Authorization", "Bearer " + completa.accessToken())
 				.header("X-Tienda-Slug", slug)

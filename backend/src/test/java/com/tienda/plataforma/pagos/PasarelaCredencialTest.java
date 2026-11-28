@@ -29,7 +29,7 @@ import com.tienda.plataforma.tenants.entity.TiendaUsuario;
 import com.tienda.plataforma.tenants.repository.TiendaRepository;
 import com.tienda.plataforma.tenants.repository.TiendaUsuarioRepository;
 
-/** RF-PAY-01: admin u owner registran credenciales; el secreto va cifrado y no vuelve. Rollback al final. */
+/** RF-PAY-01: el owner registra credenciales; el secreto va cifrado y no vuelve. Rollback al final. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -52,9 +52,8 @@ class PasarelaCredencialTest {
 	CryptoService crypto;
 
 	Tienda tienda;
-	String jwtAdmin;
 	String jwtOwner;
-	String jwtOperador;
+	String jwtStaff;
 
 	@BeforeEach
 	void fixtures() {
@@ -64,17 +63,16 @@ class PasarelaCredencialTest {
 		tienda.setSlug("pc-" + tag);
 		tienda.setActiva(true);
 		tiendas.save(tienda);
-		jwtAdmin = jwtVinculado("pca-" + tag, TiendaUsuario.ADMIN);
 		jwtOwner = jwtVinculado("pco2-" + tag, TiendaUsuario.STORE_OWNER);
-		jwtOperador = jwtVinculado("pco-" + tag, TiendaUsuario.OPERADOR);
+		jwtStaff = jwtVinculado("pco-" + tag, TiendaUsuario.STAFF);
 	}
 
 	@Test
-	void adminRegistraYSecretoCifrado() throws Exception {
+	void ownerRegistraYSecretoCifrado() throws Exception {
 		String cuerpo = "{\"codigo\":\"stripe\",\"clavePublica\":\"pk_test_x\","
 				+ "\"secreto\":\"sk_test_x;whsec_y\",\"modo\":\"test\"}";
-		mvc.perform(post("/api/admin/pasarelas")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/pasarelas")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(cuerpo))
@@ -90,15 +88,15 @@ class PasarelaCredencialTest {
 		assertEquals("sk_test_x;whsec_y",
 				crypto.descifrar(guardada.get(0).getSecretoCifrado()));
 
-		mvc.perform(get("/api/admin/pasarelas")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(get("/api/tienda/pasarelas")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(1));
 
 		// Rotar: re-registrar pisa la anterior sin duplicar.
-		mvc.perform(post("/api/admin/pasarelas")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/pasarelas")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(cuerpo.replace("sk_test_x", "sk_test_rotada")))
@@ -109,23 +107,9 @@ class PasarelaCredencialTest {
 	}
 
 	@Test
-	void ownerRegistraPasarelaComoAdmin() throws Exception {
-		String cuerpo = "{\"codigo\":\"stripe\",\"clavePublica\":\"pk_test_x\","
-				+ "\"secreto\":\"sk_test_x;whsec_y\",\"modo\":\"test\"}";
-		mvc.perform(post("/api/admin/pasarelas")
-				.header("Authorization", "Bearer " + jwtOwner)
-				.header("X-Tienda-Slug", tienda.getSlug())
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(cuerpo))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.codigo").value("stripe"));
-		assertEquals(1, credenciales.findByTiendaIdAndActivoTrue(tienda.getId()).size());
-	}
-
-	@Test
 	void aceptaLlaveRestringidaDePrueba() throws Exception {
-		mvc.perform(post("/api/admin/pasarelas")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/pasarelas")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"codigo\":\"stripe\",\"clavePublica\":\"pk_test_x\","
@@ -134,9 +118,9 @@ class PasarelaCredencialTest {
 	}
 
 	@Test
-	void operadorNoRegistra() throws Exception {
-		mvc.perform(post("/api/admin/pasarelas")
-				.header("Authorization", "Bearer " + jwtOperador)
+	void staffNoRegistra() throws Exception {
+		mvc.perform(post("/api/tienda/pasarelas")
+				.header("Authorization", "Bearer " + jwtStaff)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"codigo\":\"stripe\",\"clavePublica\":\"pk\",\"secreto\":\"sk\",\"modo\":\"test\"}"))
@@ -146,8 +130,8 @@ class PasarelaCredencialTest {
 
 	@Test
 	void modoInvalidoSeRechaza() throws Exception {
-		mvc.perform(post("/api/admin/pasarelas")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/pasarelas")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"codigo\":\"stripe\",\"clavePublica\":\"pk\",\"secreto\":\"sk\",\"modo\":\"oro\"}"))
@@ -161,8 +145,8 @@ class PasarelaCredencialTest {
 						+ "\"secreto\":\"sk_live_x;whsec_y\",\"modo\":\"test\"}",
 				"{\"codigo\":\"stripe\",\"clavePublica\":\"pk_live_x\","
 						+ "\"secreto\":\"sk_test_x;whsec_y\",\"modo\":\"test\"}")) {
-			mvc.perform(post("/api/admin/pasarelas")
-					.header("Authorization", "Bearer " + jwtAdmin)
+			mvc.perform(post("/api/tienda/pasarelas")
+					.header("Authorization", "Bearer " + jwtOwner)
 					.header("X-Tienda-Slug", tienda.getSlug())
 					.contentType(MediaType.APPLICATION_JSON)
 					.content(cuerpo))
@@ -173,8 +157,8 @@ class PasarelaCredencialTest {
 
 	@Test
 	void modoVivoSeRechazaInclusoConLlavesDePrueba() throws Exception {
-		mvc.perform(post("/api/admin/pasarelas")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/pasarelas")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"codigo\":\"stripe\",\"clavePublica\":\"pk_test_x\","
@@ -196,6 +180,7 @@ class PasarelaCredencialTest {
 		v.setUsuario(u);
 		v.setRolTienda(rolTienda);
 		tiendaUsuarios.save(v);
-		return jwtService.acceso(u.getId(), List.of("admin"));
+		// El rol de tienda vive en tienda_usuarios (vínculo), no en el JWT global.
+		return jwtService.acceso(u.getId(), List.of());
 	}
 }

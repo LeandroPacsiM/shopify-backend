@@ -18,8 +18,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** Admin de tienda: operar pedidos (RF-ADMIN-03, RF-ORDER-02). */
 @RestController
-@RequestMapping("/api/admin/pedidos")
-@Tag(name = "Admin pedidos", description = "Listar, cancelar y archivar pedidos de la tienda")
+@RequestMapping("/api/tienda/pedidos")
+@Tag(name = "Tienda pedidos", description = "Listar, cancelar y archivar pedidos de la tienda")
 public class AdminPedidoController {
 
 	private final AdminPedidoService adminPedidoService;

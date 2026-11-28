@@ -32,6 +32,7 @@ export interface MiTienda {
   slug: string;
   activa: boolean;
   rolTienda: string;
+  colorPrincipal: string | null;
 }
 
 export async function misTiendas(accessToken: string): Promise<MiTienda[]> {
@@ -111,12 +112,26 @@ export function leerMfa(accessToken: string): 'pendiente' | 'completa' | null {
   }
 }
 
+/** `true` si el back dijo sesión muerta (401/403). Red: no tocar nada. */
+export function sesionMuerta(err: unknown): boolean {
+  const estado = (err as { estado?: number } | null)?.estado;
+  if (estado === 401 || estado === 403) return true;
+  return err instanceof Error && /HTTP 40[13]/.test(err.message);
+}
+
+/** Envuelve el error con el estado HTTP para `sesionMuerta`. */
+export function conEstado(res: Response, mensaje: unknown): Error {
+  const e = mensaje instanceof Error ? mensaje : new Error(String(mensaje));
+  (e as Error & { estado?: number }).estado = res.status;
+  return e;
+}
+
 export async function refreshSesion(): Promise<TokensResponse> {
   const res = await fetch('/auth/refresh', {
     method: 'POST',
     credentials: 'include',
   });
-  if (!res.ok) throw new Error(await leerError(res));
+  if (!res.ok) throw conEstado(res, await leerError(res));
   return (await res.json()) as TokensResponse;
 }
 

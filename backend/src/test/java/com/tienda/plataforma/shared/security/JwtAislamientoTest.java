@@ -75,7 +75,7 @@ class JwtAislamientoTest {
 
 	@Test
 	void customerAbreCuentaPeroNoAdminYStaffNoAbreCuenta() throws Exception {
-		mvc.perform(get("/api/admin/productos")
+		mvc.perform(get("/api/tienda/productos")
 				.header("Authorization", "Bearer " + jwtCustomer)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());

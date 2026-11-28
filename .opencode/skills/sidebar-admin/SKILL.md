@@ -3,7 +3,8 @@ name: sidebar-admin
 description: Contrato del sidebar del admin staff (principal + ajustes). Úsalo antes de tocar AdminShell, SettingsSidebar o las páginas de Configuración/Plan/Equipo.
 ---
 
-# Sidebar del admin
+# Sidebar del admin (panel de tienda del storeowner/staff; "admin" aquí
+# significa gestión de la tienda, NO el ADMIN plataforma)
 
 ## Barra principal (`frontend/src/shared/components/AdminShell.tsx`)
 

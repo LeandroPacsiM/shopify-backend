@@ -23,7 +23,7 @@
 | RF-AUTH-04 | Lockout: contar intentos, bloquear tras el umbral; respuesta genérica que no revela si el email existe | BD + BE |
 | RF-AUTH-05 | Reuso de refresh rotado revoca la familia entera; logout revoca por sesión/familia; job limpia expiradas | BE |
 | RF-AUTH-06 | Reset de 2FA por admin para usuarios bloqueados (re-enrolar con QR) | BE |
-| RF-AUTH-07 | Verificación de email y recuperación por código vía `tokens_cuenta` (V15: un solo uso, 24h/60min, solo hash); sin email verificado no hay sesión (el enrolamiento sí puede antes) | BD + BE |
+| RF-AUTH-07 | Verificación de email y recuperación por código de 6 dígitos vía `tokens_cuenta` (V15 + ADR-019: un solo uso, 30min/15min, solo hash, tope 10 intentos por IP/15min con 429); sin email verificado no hay sesión (el enrolamiento sí puede antes) | BD + BE |
 | RF-AUTH-08 | RBAC canónico (Fase 2b): ADMIN plataforma en `usuario_roles` (solo Ops, sin front); por tienda en `tienda_usuarios`: STORE_OWNER (exactamente 1, V22) / STAFF; CUSTOMER independiente en `clientes`, fuera de `usuario_roles`. Denegación por defecto + titularidad por recurso | BD + BE |
 | RF-AUTH-09 | (D1) `POST /auth/registro-administrativo`: identidad staff sin permisos; el rol llega solo por equipo o creación de tienda | BE |
 | RF-AUTH-10 | Auth CUSTOMER con contraseña (Fase 3, ADR-018): registro nombre/correo/contraseña (BCrypt, `password_hash` V26) y login con 401 genérico; cuenta por tienda (`UNIQUE(tienda_id,email)`); JWT + refresh rotado sin cambios; flag `auth.customer.enabled`; email-verificación y lockout pendientes (Fase 4) | BE |

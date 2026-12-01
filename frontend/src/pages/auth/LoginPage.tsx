@@ -62,6 +62,7 @@ export default function LoginPage() {
   return (
     <AuthLayout
       titulo={paso === 1 ? 'Inicia sesión' : 'Confirma que eres tú'}
+      sinNavbarDesktop
       subtitulo={
         paso === 1
           ? 'Accede a tu panel para gestionar tu tienda'

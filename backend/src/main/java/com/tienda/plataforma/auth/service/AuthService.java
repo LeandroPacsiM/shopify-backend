@@ -1,5 +1,6 @@
 package com.tienda.plataforma.auth.service;
 
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -27,10 +28,13 @@ import com.tienda.plataforma.auth.dto.TokensResponse;
 import com.tienda.plataforma.auth.dto.TotpConfirmadoResponse;
 import com.tienda.plataforma.auth.dto.TotpLoginRequest;
 import com.tienda.plataforma.auth.entity.CodigoRecuperacion;
+import com.tienda.plataforma.auth.entity.LimiteIp;
+import com.tienda.plataforma.auth.entity.LimiteIpId;
 import com.tienda.plataforma.auth.entity.Sesion;
 import com.tienda.plataforma.auth.entity.TokenCuenta;
 import com.tienda.plataforma.auth.entity.Usuario;
 import com.tienda.plataforma.auth.repository.CodigoRecuperacionRepository;
+import com.tienda.plataforma.auth.repository.LimiteIpRepository;
 import com.tienda.plataforma.auth.repository.SesionRepository;
 import com.tienda.plataforma.auth.repository.TokenCuentaRepository;
 import com.tienda.plataforma.auth.repository.UsuarioRepository;
@@ -38,6 +42,7 @@ import com.tienda.plataforma.auth.repository.UsuarioRolRepository;
 import com.tienda.plataforma.shared.exception.ConflictoException;
 import com.tienda.plataforma.shared.exception.NoEncontradoException;
 import com.tienda.plataforma.shared.exception.NoAutorizadoException;
+import com.tienda.plataforma.shared.exception.TasaExcedidaException;
 import com.tienda.plataforma.shared.exception.ProhibidoException;
 import com.tienda.plataforma.shared.auditoria.AuditoriaService;
 import com.tienda.plataforma.shared.mail.MailService;
@@ -53,8 +58,11 @@ public class AuthService {
 	public static final int UMBRAL_BLOQUEO = 5;
 	public static final long BLOQUEO_MINUTOS = 15;
 	public static final long REFRESH_DIAS = 30;
-	public static final Duration VERIFICACION_TTL = Duration.ofHours(24);
-	public static final Duration RESET_TTL = Duration.ofMinutes(60);
+	public static final Duration VERIFICACION_TTL = Duration.ofMinutes(30);
+	public static final Duration RESET_TTL = Duration.ofMinutes(15);
+	/** Tope de intentos de código por IP y ventana (códigos de 6 dígitos). */
+	public static final int MAX_INTENTOS_CODIGO = 10;
+	public static final long VENTANA_CODIGO_MINUTOS = 15;
 	/** Gracia tras expirar antes de purgar (conserva detección de reuso). */
 	public static final Duration LIMPIEZA_GRACIA = Duration.ofDays(7);
 
@@ -68,6 +76,7 @@ public class AuthService {
 	private final CodigoRecuperacionRepository codigos;
 	private final SesionRepository sesiones;
 	private final TokenCuentaRepository tokens;
+	private final LimiteIpRepository limites;
 	private final MailService correo;
 	private final PasswordEncoder passwordEncoder;
 	private final TotpService totpService;
@@ -79,7 +88,7 @@ public class AuthService {
 	public AuthService(UsuarioRepository usuarios, UsuarioRolRepository usuarioRoles,
 			TiendaUsuarioRepository tiendaUsuarios,
 			CodigoRecuperacionRepository codigos, SesionRepository sesiones,
-			TokenCuentaRepository tokens, MailService correo,
+			TokenCuentaRepository tokens, LimiteIpRepository limites, MailService correo,
 			PasswordEncoder passwordEncoder, TotpService totpService,
 			CryptoService cryptoService, JwtService jwtService,
 			AuditoriaService auditoria) {
@@ -89,6 +98,7 @@ public class AuthService {
 		this.codigos = codigos;
 		this.sesiones = sesiones;
 		this.tokens = tokens;
+		this.limites = limites;
 		this.correo = correo;
 		this.passwordEncoder = passwordEncoder;
 		this.totpService = totpService;
@@ -282,14 +292,15 @@ public class AuthService {
 					&& !Boolean.TRUE.equals(usuario.getEmailVerificado())) {
 				emitirToken(usuario, TokenCuenta.VERIFICACION, VERIFICACION_TTL,
 						"Verifica tu email",
-						"Usa este código para verificar tu email (vale 24h):");
+						"Usa este código de 6 dígitos para verificar tu email (vale 30 minutos):");
 			}
 		});
 	}
 
-	/** RF-AUTH-07: confirma verificación con el token del correo (un solo uso). */
+	/** RF-AUTH-07: confirma verificación con el código del correo (un solo uso). */
 	@Transactional
-	public void confirmarVerificacion(String tokenPlano) {
+	public void confirmarVerificacion(String tokenPlano, String ip) {
+		limitarIntentosCodigo(ip);
 		TokenCuenta token = tokens.findByTokenHash(sha256(tokenPlano.trim()))
 				.orElseThrow(() -> new NoAutorizadoException("token inválido o expirado"));
 		if (!TokenCuenta.VERIFICACION.equals(token.getTipo()) || !token.vigente(Instant.now())) {
@@ -312,7 +323,7 @@ public class AuthService {
 			if (Boolean.TRUE.equals(usuario.getActivo())) {
 				emitirToken(usuario, TokenCuenta.RESET, RESET_TTL,
 						"Recupera tu contraseña",
-						"Usa este código para fijar una contraseña nueva (vale 60min):");
+						"Usa este código de 6 dígitos para fijar una contraseña nueva (vale 15 minutos):");
 			}
 		});
 	}
@@ -323,7 +334,8 @@ public class AuthService {
 	 * desbloquea la cuenta.
 	 */
 	@Transactional
-	public void confirmarReset(String tokenPlano, String passwordNuevo) {
+	public void confirmarReset(String tokenPlano, String passwordNuevo, String ip) {
+		limitarIntentosCodigo(ip);
 		TokenCuenta token = tokens.findByTokenHash(sha256(tokenPlano.trim()))
 				.orElseThrow(() -> new NoAutorizadoException("token inválido o expirado"));
 		if (!TokenCuenta.RESET.equals(token.getTipo()) || !token.vigente(Instant.now())) {
@@ -346,9 +358,40 @@ public class AuthService {
 	}
 
 	/**
-	 * Emite el token del tipo dado (invalida pendientes del mismo tipo)
+	 * Frena la fuerza bruta contra códigos de 6 dígitos: tope de intentos
+	 * por IP y ventana de 15 minutos (429 al exceder). La tabla es la misma
+	 * `cliente_limite_ip` del passwordless CUSTOMER.
+	 */
+	private void limitarIntentosCodigo(String ip) {
+		String origen = ip == null || ip.isBlank() ? "desconocida" : ip.trim();
+		InetAddress direccion;
+		try {
+			direccion = InetAddress.getByName(origen);
+		} catch (Exception e) {
+			direccion = InetAddress.getLoopbackAddress();
+		}
+		long minutos = Instant.now().getEpochSecond() / 60;
+		Instant ventana = Instant.ofEpochSecond((minutos - (minutos % VENTANA_CODIGO_MINUTOS)) * 60);
+		final InetAddress dirFinal = direccion;
+		LimiteIpId id = new LimiteIpId(dirFinal, ventana);
+		LimiteIp fila = limites.findById(id).orElseGet(() -> {
+			LimiteIp nueva = new LimiteIp();
+			nueva.setIp(dirFinal);
+			nueva.setVentana(ventana);
+			nueva.setContador(0);
+			return nueva;
+		});
+		fila.setContador(fila.getContador() + 1);
+		limites.save(fila);
+		if (fila.getContador() > MAX_INTENTOS_CODIGO) {
+			throw new TasaExcedidaException("Demasiados intentos, espera 15 minutos");
+		}
+	}
+
+	/**
+	 * Emite el código del tipo dado (invalida pendientes del mismo tipo)
 	 * y lo envía por correo. El fallo de correo no revierte la operación:
-	 * el usuario puede re-solicitar. Nunca loguea el token.
+	 * el usuario puede re-solicitar. Nunca loguea el código.
 	 */
 	private void emitirToken(Usuario usuario, String tipo, Duration ttl, String asunto, String intro) {
 		Instant ahora = Instant.now();
@@ -356,7 +399,7 @@ public class AuthService {
 			previo.consumir(ahora);
 			tokens.save(previo);
 		}
-		String plano = generarRefresh();
+		String plano = generarCodigo6();
 		TokenCuenta token = new TokenCuenta();
 		token.setUsuario(usuario);
 		token.setTipo(tipo);
@@ -495,6 +538,11 @@ public class AuthService {
 		byte[] bytes = new byte[32];
 		aleatorio.nextBytes(bytes);
 		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+	}
+
+	/** Código de 6 dígitos para confirmar por correo (sin ceros a la izquierda). */
+	private String generarCodigo6() {
+		return String.valueOf(100000 + aleatorio.nextInt(900000));
 	}
 
 	private String generarBackupCode() {

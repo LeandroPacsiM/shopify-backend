@@ -41,6 +41,7 @@ export default function PasswordPage() {
   return (
     <AuthLayout
       titulo="Recupera tu acceso"
+      sinNavbarDesktop
       subtitulo="Te ayudamos a volver a tu tienda en un minuto"
       pie={
         <>
@@ -72,8 +73,11 @@ export default function PasswordPage() {
             <TextInput
               required
               value={token}
-              onChange={(e) => setToken(e.target.value)}
-              placeholder="Pégalo aquí"
+              onChange={(e) => setToken(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder="Ej. 483920"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
             />
           </Field>
           <Field label="Nueva contraseña">

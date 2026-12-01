@@ -58,13 +58,32 @@ export function Navbar({ variante = 'oscuro' }: { variante?: 'oscuro' | 'claro' 
           <Link to="/" aria-label="Inicio" className="shrink-0">
             <Logo height={36} variante={claro ? 'oscuro' : 'claro'} />
           </Link>
+          {/* Desktop: enlaces en línea + acceso directo */}
+          <nav className="ml-10 hidden items-center gap-8 lg:flex" aria-label="Secciones">
+            {enlaces.map(({ to, etiqueta }) => (
+              <Link
+                key={to}
+                to={to}
+                className="text-[15px] font-medium no-underline opacity-90 transition-opacity hover:opacity-100"
+              >
+                {etiqueta}
+              </Link>
+            ))}
+          </nav>
           <div className="ml-auto flex items-center gap-4">
-            {/* Botón como en Stitch: circular 44px con icono hamburguesa */}
+            <Link
+              to="/login"
+              className="hidden items-center gap-2 rounded-full bg-[#008060] px-6 py-2.5 text-[14px] font-semibold text-white no-underline shadow-sm transition-colors hover:bg-[#006e52] lg:inline-flex"
+            >
+              <LogIn className="h-4 w-4" aria-hidden />
+              Iniciar sesión
+            </Link>
+            {/* Móvil: hamburguesa + drawer */}
             <button
               type="button"
               onClick={() => setAbierto(true)}
               aria-label="Menú"
-              className={`grid h-11 w-11 place-items-center rounded-full transition-colors ${
+              className={`grid h-11 w-11 place-items-center rounded-full transition-colors lg:hidden ${
                 claro ? 'text-ink hover:bg-[#f6f6f7]' : 'text-white hover:bg-white/10'
               }`}
             >
@@ -73,10 +92,10 @@ export function Navbar({ variante = 'oscuro' }: { variante?: 'oscuro' | 'claro' 
           </div>
         </div>
       </header>
-      {/* Drawer como en Stitch: overlay con dim + panel lateral que entra
+      {/* Drawer solo móvil: overlay con dim + panel lateral que entra
           desde la derecha; se cierra con la X, el backdrop o un enlace. */}
       <div
-        className={`fixed inset-0 z-[60] flex justify-end bg-[#202223]/70 backdrop-blur-sm transition-opacity duration-300 ease-out ${
+        className={`fixed inset-0 z-[60] flex justify-end bg-[#202223]/70 backdrop-blur-sm transition-opacity duration-300 ease-out lg:hidden ${
           abierto ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
         onClick={(e) => {

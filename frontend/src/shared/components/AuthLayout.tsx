@@ -14,16 +14,21 @@ export default function AuthLayout({
   subtitulo,
   children,
   pie,
+  sinNavbarDesktop = false,
 }: {
   titulo: string;
   subtitulo: string;
   children: ReactNode;
   pie?: ReactNode;
+  /** Solo login: en desktop el panel negro ya orienta; el navbar sobra. */
+  sinNavbarDesktop?: boolean;
 }) {
   return (
     <div className="flex min-h-screen flex-col">
       {/* Mismo navbar del landing para entrar/salir parejo. */}
-      <Navbar variante="claro" />
+      <div className={sinNavbarDesktop ? 'lg:hidden' : undefined}>
+        <Navbar variante="claro" />
+      </div>
       <div className="grid flex-1 grid-cols-1 lg:grid-cols-[1.1fr_1fr]">
         <aside className="hidden flex-col gap-12 bg-[#0c0c0c] px-12 py-10 text-white lg:flex">
           <Link to="/" aria-label="Volver al inicio">

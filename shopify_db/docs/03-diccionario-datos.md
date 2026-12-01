@@ -195,7 +195,7 @@ Este documento describe las 59 tablas (V1 en `database/01_esquema_shopify.sql` +
 | usuario_id | BIGINT | FK a usuarios(id) ON DELETE CASCADE | No | Usuario dueño del token. |
 | tipo | VARCHAR(30) | CHECK (verificacion_email, reset_password) | No | Uso del token. |
 | token_hash | VARCHAR(255) | UNIQUE | No | SHA-256 del token opaco; el plano solo viaja por correo. |
-| expira_en | TIMESTAMPTZ | — | No | Vencimiento (verificación 24h, reset 60min; lo impone el backend). |
+| expira_en | TIMESTAMPTZ | — | No | Vencimiento (verificación 30min, reset 15min; lo impone el backend, ADR-019). |
 | usado_en | TIMESTAMPTZ | — | Sí | Cuándo se consumió/invalidó; NULL mientras esté vigente. |
 | creado_en | TIMESTAMPTZ | DEFAULT NOW() | No | Fecha y hora de emisión. |
 

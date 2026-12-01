@@ -21,6 +21,7 @@ import com.tienda.plataforma.auth.repository.TokenCuentaRepository;
 import com.tienda.plataforma.auth.repository.UsuarioRepository;
 import com.tienda.plataforma.auth.service.AuthService;
 import com.tienda.plataforma.shared.exception.NoAutorizadoException;
+import com.tienda.plataforma.shared.exception.TasaExcedidaException;
 
 /** RF-AUTH-07: verificación email + reset por tokens de un solo uso (V15). Rollback al final. */
 @SpringBootTest
@@ -47,11 +48,11 @@ class TokenCuentaTest {
 		pendiente.setTokenHash(sha256(plano));
 		tokens.save(pendiente);
 
-		authService.confirmarVerificacion(plano);
+		authService.confirmarVerificacion(plano, "127.0.0.1");
 		assertTrue(usuarios.findByEmail(email).orElseThrow().getEmailVerificado());
 
-		assertThrows(NoAutorizadoException.class, () -> authService.confirmarVerificacion(plano));
-		assertThrows(NoAutorizadoException.class, () -> authService.confirmarVerificacion("inexistente"));
+		assertThrows(NoAutorizadoException.class, () -> authService.confirmarVerificacion(plano, "127.0.0.1"));
+		assertThrows(NoAutorizadoException.class, () -> authService.confirmarVerificacion("inexistente", "127.0.0.1"));
 	}
 
 	@Test
@@ -65,14 +66,14 @@ class TokenCuentaTest {
 		pendiente.setTokenHash(sha256(plano));
 		tokens.save(pendiente);
 
-		authService.confirmarReset(plano, "NuevaClave123");
+		authService.confirmarReset(plano, "NuevaClave123", "127.0.0.1");
 		Usuario despues = usuarios.findByEmail(email).orElseThrow();
 		assertTrue(passwordEncoder.matches("NuevaClave123", despues.getPasswordHash()));
 		assertFalse(passwordEncoder.matches("Secreta123", despues.getPasswordHash()));
 		assertNotEquals(hashAntes, despues.getPasswordHash());
 
 		assertThrows(NoAutorizadoException.class,
-				() -> authService.confirmarReset(plano, "OtraClave123"));
+				() -> authService.confirmarReset(plano, "OtraClave123", "127.0.0.1"));
 	}
 
 	@Test
@@ -84,7 +85,7 @@ class TokenCuentaTest {
 		pendiente.setTokenHash(sha256(plano));
 		tokens.save(pendiente);
 
-		assertThrows(NoAutorizadoException.class, () -> authService.confirmarVerificacion(plano));
+		assertThrows(NoAutorizadoException.class, () -> authService.confirmarVerificacion(plano, "127.0.0.1"));
 	}
 
 	@Test
@@ -100,6 +101,25 @@ class TokenCuentaTest {
 		long pendientes = tokens.findByUsuarioIdAndTipoAndUsadoEnIsNull(u.getId(), TokenCuenta.VERIFICACION)
 				.size();
 		assertEquals(1, pendientes);
+	}
+
+	@Test
+	void limitePorIpTrasDiezFallos() {
+		// 10 códigos malos pasan como 401; el 11º ya es 429 aunque siga mal.
+		for (int i = 0; i < 10; i++) {
+			assertThrows(NoAutorizadoException.class,
+					() -> authService.confirmarVerificacion("000000", "10.9.9.9"));
+		}
+		assertThrows(TasaExcedidaException.class,
+				() -> authService.confirmarVerificacion("000000", "10.9.9.9"));
+	}
+
+	@Test
+	void codigoMalConOtraIpNoEstaLimitada() {
+		nuevoUsuario("tl-");
+		// Otra IP sin fallos recibe 401 (código malo), no 429.
+		assertThrows(NoAutorizadoException.class,
+				() -> authService.confirmarReset("000000", "OtraClave123", "10.9.9.8"));
 	}
 
 	private String nuevoUsuario(String prefijo) {

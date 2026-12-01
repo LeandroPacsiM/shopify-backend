@@ -156,8 +156,10 @@ public class AuthController {
 	@PostMapping("/email/confirmar")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@Operation(summary = "Verifica el email con el código del correo")
-	public void confirmarVerificacion(@Valid @RequestBody TokenRequest req) {
-		authService.confirmarVerificacion(req.token());
+	public void confirmarVerificacion(@Valid @RequestBody TokenRequest req,
+			jakarta.servlet.http.HttpServletRequest request,
+			@RequestHeader(value = "X-Forwarded-For", required = false) String xff) {
+		authService.confirmarVerificacion(req.token(), ClienteAuthController.ipDe(request, xff));
 	}
 
 	@PostMapping("/password/solicitar")
@@ -170,8 +172,10 @@ public class AuthController {
 	@PostMapping("/password/confirmar")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@Operation(summary = "Fija la contraseña nueva con el código del correo")
-	public void confirmarReset(@Valid @RequestBody ResetConfirmRequest req) {
-		authService.confirmarReset(req.token(), req.password());
+	public void confirmarReset(@Valid @RequestBody ResetConfirmRequest req,
+			jakarta.servlet.http.HttpServletRequest request,
+			@RequestHeader(value = "X-Forwarded-For", required = false) String xff) {
+		authService.confirmarReset(req.token(), req.password(), ClienteAuthController.ipDe(request, xff));
 	}
 
 	private ResponseEntity<TokensResponse> conCookie(SesionEmitida emitida) {

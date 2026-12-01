@@ -120,6 +120,6 @@ class AuthFlowTest {
 			throw new IllegalStateException("sha256", e);
 		}
 		tokens.save(pendientes.get(pendientes.size() - 1));
-		authService.confirmarVerificacion(plano);
+		authService.confirmarVerificacion(plano, "127.0.0.1");
 	}
 }

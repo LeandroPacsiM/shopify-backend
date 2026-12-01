@@ -36,6 +36,7 @@ export default function RegistroPage() {
   return (
     <AuthLayout
       titulo="Crea tu cuenta"
+      sinNavbarDesktop
       subtitulo="Gratis por 3 días. Sin tarjeta, cancela cuando quieras."
       pie={
         <>

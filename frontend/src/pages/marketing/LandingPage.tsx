@@ -73,9 +73,8 @@ export function Navbar({ variante = 'oscuro' }: { variante?: 'oscuro' | 'claro' 
           <div className="ml-auto flex items-center gap-4">
             <Link
               to="/login"
-              className="hidden items-center gap-2 rounded-full bg-[#008060] px-6 py-2.5 text-[14px] font-semibold text-white no-underline shadow-sm transition-colors hover:bg-[#006e52] lg:inline-flex"
+              className="hidden items-center rounded-full bg-white px-6 py-2.5 text-[15px] font-bold text-black no-underline shadow-sm ring-1 ring-black/10 transition-transform hover:scale-[1.02] active:scale-95 lg:inline-flex"
             >
-              <LogIn className="h-4 w-4" aria-hidden />
               Iniciar sesión
             </Link>
             {/* Móvil: hamburguesa + drawer */}

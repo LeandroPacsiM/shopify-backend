@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { VitrinaLayout } from '../vitrina/VitrinaLayout';
 import ClientesPage from '../pages/admin/ClientesPage';
 import ChatPage from '../pages/admin/ChatPage';
+import PlataformaAdminPage from '../pages/admin/PlataformaAdminPage';
 import InformesPage from '../pages/admin/InformesPage';
 import PedidosAdminPage from '../pages/admin/PedidosAdminPage';
 import ConfiguracionPage from '../pages/admin/ConfiguracionPage';
@@ -37,6 +38,9 @@ import PasswordPage from '../pages/auth/PasswordPage';
 import RegistroPage from '../pages/auth/RegistroPage';
 import TotpPage from '../pages/auth/TotpPage';
 import LandingPage from '../pages/marketing/LandingPage';
+import TiendasCatalogoPage from '../pages/marketing/TiendasCatalogoPage';
+import NosotrosPage from '../pages/marketing/NosotrosPage';
+import ContactoPage from '../pages/marketing/ContactoPage';
 import { RequireAuth } from './guards';
 
 /**
@@ -48,6 +52,9 @@ export default function Router() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/catalogo" element={<TiendasCatalogoPage />} />
+      <Route path="/nosotros" element={<NosotrosPage />} />
+      <Route path="/contacto" element={<ContactoPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/registro" element={<RegistroPage />} />
       <Route path="/email" element={<EmailPage />} />
@@ -132,6 +139,14 @@ export default function Router() {
         element={
           <RequireAuth>
             <ChatPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/plataforma"
+        element={
+          <RequireAuth>
+            <PlataformaAdminPage />
           </RequireAuth>
         }
       />
@@ -236,7 +251,7 @@ export default function Router() {
         <Route path="guardados" element={<GuardadosPage />} />
         <Route path="cuenta" element={<CuentaPage />} />
         <Route path="pedidos" element={<PedidosPage />} />
-        {(['nosotros', 'contacto', 'envios', 'devoluciones'] as const).map((s) => (
+        {(['nosotros', 'contacto', 'devoluciones'] as const).map((s) => (
           <Route key={s} path={s} element={<InfoPage seccion={s} />} />
         ))}
       </Route>

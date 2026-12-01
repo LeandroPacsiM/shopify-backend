@@ -1,22 +1,18 @@
-import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
   AtSign,
-  ChevronDown,
   Clock,
   Globe,
   Mail,
   MessageCircle,
 } from 'lucide-react';
-import { listarMetodos, type MetodoEnvioAdmin } from '../../features/envios/api';
 import { useVitrinaCtx } from '../../vitrina/VitrinaContext';
 import { acentoDe } from '../../vitrina/gummi/tipos';
 import type { VitrinaTienda } from '../../vitrina/gummi/tipos';
 
-/** Páginas informativas de la tienda (nosotros/contacto/envíos/devoluciones).
+/** Páginas informativas de la tienda (nosotros/contacto/devoluciones).
  * Título, subtítulo y texto salen del tema editado en Temas (gummi o índice)
- * con fallback genérico. Los canales de contacto son editables por el dueño;
- * los métodos de envío son reales. */
+ * con fallback genérico. Los canales de contacto son editables por el dueño. */
 const CONTENIDO: Record<string, { titulo: string; texto: string }> = {
   nosotros: {
     titulo: 'Nosotros',
@@ -28,15 +24,10 @@ const CONTENIDO: Record<string, { titulo: string; texto: string }> = {
     texto:
       '¿Dudas con un pedido o un producto? Escríbenos por cualquiera de estos canales y te respondemos a la brevedad.',
   },
-  envios: {
-    titulo: 'Envíos y entregas',
-    texto:
-      'Despachamos a todo el país con seguimiento. Estos son los métodos activos de esta tienda:',
-  },
   devoluciones: {
     titulo: 'Devoluciones',
     texto:
-      'Tienes 30 días desde la entrega para cambios y devoluciones. El producto debe estar sin uso y con su empaque.',
+      'Esta tienda aún no publica su política de cambios. Escríbenos por la página de contacto y lo coordinamos directamente.',
   },
 };
 
@@ -90,18 +81,7 @@ function contenidoDeTema(tienda: VitrinaTienda | null, seccion: string): InfoTem
 export default function InfoPage({ seccion }: { seccion: string }) {
   const { slug = '' } = useParams();
   const { tienda, esIndice } = useVitrinaCtx();
-  const [metodos, setMetodos] = useState<MetodoEnvioAdmin[]>([]);
   const info = contenidoDeTema(tienda, seccion);
-
-  useEffect(() => {
-    let viva = true;
-    listarMetodos(slug)
-      .then((m) => viva && setMetodos(m as MetodoEnvioAdmin[]))
-      .catch(() => {});
-    return () => {
-      viva = false;
-    };
-  }, [slug]);
 
   if (!info) return <Navigate to={`/t/${slug}`} replace />;
   // (Índice ahora tiene sus propias páginas /nosotros y /contacto, como Gummi)
@@ -125,22 +105,7 @@ export default function InfoPage({ seccion }: { seccion: string }) {
             <p key={i} className="m-0 whitespace-pre-line">{p}</p>
           ))}
         </div>
-        {seccion === 'envios' && (
-          <ul className="m-0 mt-4 list-none divide-y divide-[#f0e6e2] rounded-2xl bg-white p-0 shadow-sm">
-            {metodos.length === 0 && (
-              <li className="px-5 py-4 text-[14px] text-[#9d9d9d]">Sin métodos publicados por ahora.</li>
-            )}
-            {metodos.map((m) => (
-              <li key={m.id} className="flex items-center justify-between gap-2 px-5 py-4">
-                <span className="text-[14px] font-bold text-[#454545]">{m.nombre}</span>
-                <span className="text-[14px] font-bold text-[#454545]">S/ {m.precio.toFixed(2)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {seccion === 'contacto' && (
-          <BloqueContacto tienda={tienda} metodos={metodos} info={info} />
-        )}
+        {seccion === 'contacto' && <BloqueContacto tienda={tienda} info={info} />}
         <Link
           to={`/t/${slug}`}
           className="mt-6 inline-block rounded-full bg-[#454545] px-8 py-3 text-[12px] font-bold tracking-[0.12em] text-white no-underline"
@@ -154,15 +119,12 @@ export default function InfoPage({ seccion }: { seccion: string }) {
 
 function BloqueContacto({
   tienda,
-  metodos,
   info,
 }: {
   tienda: VitrinaTienda | null;
-  metodos: MetodoEnvioAdmin[];
   info: InfoTema;
 }) {
   const acento = acentoDe(tienda);
-  const nombre = tienda?.nombre ?? 'la tienda';
 
   const canales: Array<{ icono: typeof Mail; titulo: string; valor: string }> = [];
   if (info.email) canales.push({ icono: Mail, titulo: 'Correo', valor: info.email });
@@ -222,42 +184,6 @@ function BloqueContacto({
           ))}
         </div>
       )}
-
-      <h2 className="m-0 mt-8 text-[20px] font-extrabold tracking-tight text-[#454545]">
-        Preguntas frecuentes
-      </h2>
-      <div className="mt-4 space-y-2.5">
-        <Faq pregunta="¿Cuánto tarda mi pedido?">
-          Depende del método que elijas al pagar. Métodos activos de {nombre}:
-          {metodos.length === 0 ? (
-            <p className="m-0 mt-2 text-[13px] text-[#9d9d9d]">Esta tienda aún no publica métodos de envío.</p>
-          ) : (
-            <ul className="m-0 mt-2 list-none space-y-1 p-0">
-              {metodos.map((m) => (
-                <li key={m.id} className="flex justify-between text-[13px] text-[#59413c]">
-                  <span>{m.nombre}</span>
-                  <b>S/ {m.precio.toFixed(2)}</b>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Faq>
-      </div>
     </>
-  );
-}
-
-function Faq({ pregunta, children }: { pregunta: string; children: React.ReactNode }) {
-  return (
-    <details className="group rounded-2xl border border-[#f0e6e2] bg-white px-5 py-4 shadow-sm">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[14px] font-bold text-[#454545] [&::-webkit-details-marker]:hidden">
-        {pregunta}
-        <ChevronDown
-          className="h-4 w-4 shrink-0 text-[#9d9d9d] transition-transform group-open:rotate-180"
-          aria-hidden="true"
-        />
-      </summary>
-      <div className="mt-2 text-[13px] leading-relaxed text-[#59413c]">{children}</div>
-    </details>
   );
 }

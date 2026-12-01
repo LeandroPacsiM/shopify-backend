@@ -14,9 +14,14 @@ export default function LoginPage() {
   const [codigo, setCodigo] = useState('');
   const [usaBackup, setUsaBackup] = useState(false);
   const [paso, setPaso] = useState<1 | 2>(1);
-  const [enrolado, setEnrolado] = useState(true);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function entrar(tokens: { accessToken: string; roles: string[] }) {
+    guardarSesion(tokens.accessToken, tokens.roles, email.trim().toLowerCase());
+    if (tokens.roles.includes('admin')) nav('/plataforma', { replace: true });
+    else nav('/tienda', { replace: true });
+  }
 
   async function onPaso1(e: FormEvent) {
     e.preventDefault();
@@ -24,7 +29,12 @@ export default function LoginPage() {
     setCargando(true);
     try {
       const ch = await loginPaso1(email, password);
-      setEnrolado(ch.totpEnrolado);
+      // 2FA opcional: solo pide código quien lo activó. El resto entra
+      // directo con password y sesión completa.
+      if (!ch.requiereTotp) {
+        entrar(await loginPaso2Trial(email, password));
+        return;
+      }
       setPaso(2);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos verificar tus datos');
@@ -41,8 +51,7 @@ export default function LoginPage() {
       const tokens = usaBackup
         ? await loginPaso2(email, password, { backupCode: codigo.trim() })
         : await loginPaso2(email, password, { codigo: codigo.trim() });
-      guardarSesion(tokens.accessToken, tokens.roles, email.trim().toLowerCase());
-      nav('/tienda', { replace: true });
+      entrar(tokens);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'El código no coincide, intenta de nuevo');
     } finally {
@@ -50,29 +59,13 @@ export default function LoginPage() {
     }
   }
 
-  async function onTrial() {
-    setError(null);
-    setCargando(true);
-    try {
-      const tokens = await loginPaso2Trial(email, password);
-      guardarSesion(tokens.accessToken, tokens.roles, email.trim().toLowerCase());
-      nav('/tiendas/nueva', { replace: true });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No pudimos iniciar la prueba');
-    } finally {
-      setCargando(false);
-    }
-  }
-
   return (
     <AuthLayout
-      titulo={paso === 1 ? 'Inicia sesión' : enrolado ? 'Confirma que eres tú' : 'Empieza tu prueba'}
+      titulo={paso === 1 ? 'Inicia sesión' : 'Confirma que eres tú'}
       subtitulo={
         paso === 1
           ? 'Accede a tu panel para gestionar tu tienda'
-          : enrolado
-            ? 'Ábrelo en tu app de autenticación'
-            : 'Aún no activas la verificación en dos pasos. Entra, crea tu tienda y actívala cuando quieras.'
+          : 'Ábrelo en tu app de autenticación'
       }
       pie={
         <>
@@ -113,7 +106,7 @@ export default function LoginPage() {
             {cargando ? 'Verificando…' : 'Continuar'}
           </Btn>
         </form>
-      ) : enrolado ? (
+      ) : (
         <form onSubmit={onPaso2}>
           <Field
             label={usaBackup ? 'Código de respaldo' : 'Código de 6 dígitos'}
@@ -147,23 +140,7 @@ export default function LoginPage() {
               {cargando ? 'Entrando…' : 'Entrar a mi tienda'}
             </Btn>
           </div>
-          <Btn type="button" className="mt-2.5 w-full" disabled={cargando} onClick={onTrial}>
-            Seguir sin verificación (activarla después)
-          </Btn>
         </form>
-      ) : (
-        <div>
-          <p className="mt-0 text-xs text-subdued">
-            Entrarás en modo prueba: podrás crear tu tienda y mirarla, pero para cobrar primero
-            activa la verificación desde tu panel.
-          </p>
-          <Btn type="button" variant="primary" className="w-full" disabled={cargando} onClick={onTrial}>
-            {cargando ? 'Entrando…' : 'Seguir sin verificación (activarla después)'}
-          </Btn>
-          <Btn type="button" className="mt-2.5 w-full" disabled={cargando} onClick={() => setPaso(1)}>
-            Atrás
-          </Btn>
-        </div>
       )}
       {error && <Banner kind="error">{error}</Banner>}
     </AuthLayout>

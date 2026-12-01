@@ -28,24 +28,37 @@ function HuecoFoto({ className = '' }: { className?: string }) {
 
 /** DESTACADOS/Ofertas: 4 productos reales de la tienda. */
 export function GummiDeal({ tienda, productos, esFavorito, alAlternarFav, onAdd }: SeccionesProps) {
-  const deal = tienda.tema.deal ?? { visible: true, titulo: 'GOOD4ME DEAL' };
+  const deal = tienda.tema.deal ?? { visible: true, titulo: 'SELECCIÓN' };
   const items = productos.slice(0, 4);
   if (!deal.visible || items.length === 0) return null;
   return (
-    <section className="mx-auto max-w-[1260px] px-5 py-10" aria-label="Ofertas">
-      <h2 className="m-0 text-center text-[22px] font-extrabold tracking-[0.06em] text-[#454545]">
-        {deal.titulo}
-      </h2>
-      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <section className="mx-auto max-w-[1260px] py-10" aria-label="Ofertas">
+      <div className="mb-5 flex items-baseline justify-between gap-4 px-5">
+        <span className="flex items-center gap-2">
+          <span className="h-1.5 w-1.5 rounded-full" style={{ background: acentoDe(tienda) }} aria-hidden="true" />
+          <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#59413c]">
+            {deal.titulo}
+          </span>
+        </span>
+        <Link
+          to={`/t/${tienda.slug}/tienda`}
+          className="text-[11px] font-bold uppercase tracking-[0.08em] underline underline-offset-4"
+          style={{ color: acentoDe(tienda) }}
+        >
+          Ver todos
+        </Link>
+      </div>
+      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-5">
         {items.map((p) => (
-          <GummiCard
-            key={p.id}
-            tienda={tienda}
-            producto={p}
-            wished={esFavorito(p.id)}
-            onToggleFav={() => alAlternarFav(p.id)}
-            onAdd={() => onAdd(p)}
-          />
+          <div key={p.id} className="w-[220px] shrink-0 snap-start lg:w-auto">
+            <GummiCard
+              tienda={tienda}
+              producto={p}
+              wished={esFavorito(p.id)}
+              onToggleFav={() => alAlternarFav(p.id)}
+              onAdd={() => onAdd(p)}
+            />
+          </div>
         ))}
       </div>
     </section>
@@ -56,7 +69,7 @@ export function GummiDeal({ tienda, productos, esFavorito, alAlternarFav, onAdd 
  * devoluciones) que no existen en el back. La honestidad manda; los
  * beneficios reales los escribe el dueño en la sección Beneficios. */
 
-/** Bloque editorial TAKE CONTROL (mock). */
+/** Bloque editorial: título + texto del dueño (defaults neutros). */
 export function GummiEditorial({
   tienda,
   imagenes = {},
@@ -64,12 +77,12 @@ export function GummiEditorial({
   tienda?: VitrinaTienda;
   imagenes?: Record<string, string>;
 }) {
-  const editorial = tienda?.tema?.editorial ?? { visible: true, titulo: 'TOMA EL CONTROL DE TU SALUD', texto: 'Nuestra selección está pensada para cuidar tu día a día, con ingredientes locales e importados de la mejor calidad.' };
+  const editorial = tienda?.tema?.editorial ?? { visible: true, titulo: 'NUESTRA SELECCIÓN', texto: 'Lo elegido por la tienda, directo para ti.' };
   if (!editorial.visible) return null;
   return (
     <section className="mx-auto grid max-w-[1260px] grid-cols-1 items-center gap-8 px-5 py-10 lg:grid-cols-2">
       <div>
-        <h2 className="m-0 text-[26px] font-extrabold leading-tight tracking-[0.04em] text-[#454545]">
+        <h2 className="font-display m-0 text-[26px] font-semibold leading-tight tracking-tight text-[#454545]">
           {editorial.titulo}
         </h2>
         <p className="mt-3 max-w-md text-[14px] leading-relaxed text-[#9d9d9d]">
@@ -119,9 +132,17 @@ export function GummiNovedades({ tienda, productos, esFavorito, alAlternarFav, o
   if (!novedades.visible || items.length === 0) return null;
   return (
     <section className="mx-auto max-w-[1260px] px-5 py-10" aria-label="Novedades">
-      <h2 className="m-0 text-[22px] font-extrabold tracking-[0.06em] text-[#454545]">
-        {novedades.titulo}
-      </h2>
+      <div className="mb-5 flex items-baseline justify-between gap-4">
+        <span className="flex items-center gap-2">
+          <span className="h-1.5 w-1.5 rounded-full" style={{ background: acentoDe(tienda) }} aria-hidden="true" />
+          <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#59413c]">
+            {novedades.titulo}
+          </span>
+        </span>
+        <span className="text-[11px] uppercase text-[#9d9d9d]">
+          {items.length} {items.length === 1 ? 'producto' : 'productos'}
+        </span>
+      </div>
       <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {items.map((p) => (
           <GummiCard
@@ -146,7 +167,7 @@ export function GummiGaleria({
   tienda?: VitrinaTienda;
   imagenes?: Record<string, string>;
 }) {
-  const galeria = tienda?.tema?.galeria ?? { visible: true, titulo: '#GOOD4ME' };
+  const galeria = tienda?.tema?.galeria ?? { visible: true, titulo: 'GALERÍA' };
   const fotos = [1, 2, 3, 4, 5]
     .map((k) => imagenes[`galeria_${k}`])
     .filter((u): u is string => !!u);
@@ -196,7 +217,7 @@ export function GummiDestacados({
         >
           {destacados.subtitulo}
         </span>
-        <h2 className="m-0 mt-1 text-[20px] font-extrabold tracking-tight">{destacados.titulo}</h2>
+        <h2 className="font-display m-0 mt-1 text-[20px] font-semibold tracking-tight">{destacados.titulo}</h2>
       </div>
       <div className="flex gap-3 overflow-x-auto pb-2">
         {destacados.items.map((p) => (
@@ -223,7 +244,7 @@ export function GummiShopAll({ tienda, productos, esFavorito, alAlternarFav, onA
   if (!shopAll.visible || items.length === 0) return null;
   return (
     <section id="shop-all" className="mx-auto max-w-[1260px] scroll-mt-24 px-5 py-10" aria-label="Catálogo completo">
-      <h2 className="m-0 text-center text-[22px] font-extrabold tracking-[0.06em] text-[#454545]">
+      <h2 className="font-display m-0 text-center text-[22px] font-semibold tracking-tight text-[#454545]">
         {shopAll.titulo}
       </h2>
       <p className="m-0 mt-2 text-center text-[13px] text-[#9d9d9d]">

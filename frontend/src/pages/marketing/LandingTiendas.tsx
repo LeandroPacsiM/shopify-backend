@@ -35,28 +35,29 @@ export default function LandingTiendas() {
 
   if (cargando) {
     return (
-      <section className="bg-white py-20" id="tiendas-publicas">
-        <div className="mx-auto w-full max-w-[1260px] px-[90px]">
+      <section className="bg-white pb-20">
+        <div className="mx-auto w-full max-w-[1260px] px-5 sm:px-8 lg:px-[90px]">
           <p className="text-sm text-[#52525b]">Cargando tiendas…</p>
         </div>
       </section>
     );
   }
-  if (tiendas.length === 0) return null;
+  if (tiendas.length === 0) {
+    return (
+      <section className="bg-white pb-20">
+        <div className="mx-auto w-full max-w-[1260px] px-5 sm:px-8 lg:px-[90px]">
+          <p className="text-[18px] leading-7 text-[#52525b]">
+            Cuando un comerciante publique su tienda, aparecerá aquí.
+          </p>
+        </div>
+      </section>
+    );
+  }
 
   return (
-    <section className="bg-white py-20" id="tiendas-publicas">
-      <div className="mx-auto w-full max-w-[1260px] px-[90px]">
-        <p className="text-base font-bold uppercase tracking-[-0.32px] text-[#08445e]">
-          Tiendas publicadas
-        </p>
-        <h2 className="mt-2 text-[48px] font-bold leading-[56px] tracking-[-0.96px] text-black">
-          Descubre tiendas reales
-        </h2>
-        <p className="mt-3 max-w-[640px] text-[18px] leading-7 text-[#52525b]">
-          Emprendedores que ya venden con la plataforma. Entra y compra directo a ellos.
-        </p>
-        <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <section className="bg-white pb-20" id="tiendas">
+      <div className="mx-auto w-full max-w-[1260px] px-5 sm:px-8 lg:px-[90px]">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {tiendas.map((t) => {
             const color = /^#[0-9a-fA-F]{6}$/.test((t.colorPrincipal ?? '').trim())
               ? (t.colorPrincipal as string)

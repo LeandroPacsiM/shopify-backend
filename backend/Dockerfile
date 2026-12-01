@@ -1,3 +1,11 @@
+# Build del frontend (SPA servido por el mismo contenedor, estrategia A).
+FROM node:22-alpine AS front
+WORKDIR /front
+COPY frontend/package.json frontend/pnpm-lock.yaml ./frontend/
+RUN cd frontend && corepack enable && pnpm install --frozen-lockfile
+COPY frontend ./frontend
+RUN cd frontend && pnpm run build
+
 # Build del backend (contexto = raiz del repo, ver render.yaml).
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /build
@@ -5,6 +13,8 @@ COPY backend/mvnw backend/mvnw.cmd backend/pom.xml ./backend/
 COPY backend/.mvn ./backend/.mvn
 RUN chmod +x backend/mvnw
 COPY backend/src ./backend/src
+# Estrategia A: el mismo contenedor sirve el SPA (Vite) + API.
+COPY --from=front /front/frontend/dist ./backend/src/main/resources/static
 RUN ./backend/mvnw -f backend/pom.xml -DskipTests package
 
 FROM eclipse-temurin:17-jre

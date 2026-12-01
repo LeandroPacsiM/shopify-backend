@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthContext';
 import { slugActivo } from '../../features/equipo/api';
 import { obtenerTienda, type TiendaDetalle } from '../../features/tienda/api';
@@ -118,6 +118,13 @@ export default function ElegirPlanPage() {
         />
       }
     >
+      <Link
+        to="/tienda/plan"
+        className="mb-1 inline-flex items-center gap-1 text-[14px] font-semibold text-zinc-600 lg:hidden"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        Plan
+      </Link>
       <div className="mb-1 flex items-center gap-2 text-xs text-[#5c5f62]">
         <button
           type="button"

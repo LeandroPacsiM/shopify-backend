@@ -7,7 +7,6 @@ import {
   Eye,
   Filter,
   Landmark,
-  Lock,
   MousePointerClick,
   Package,
   PiggyBank,
@@ -40,9 +39,8 @@ import AdminShell from '../../shared/components/AdminShell';
 
 type Nivel = 1 | 2 | 3;
 
-/** Informes y estadísticas (RF-MET-01): selector de 3 niveles.
- * Nivel 1 funcional con datos reales; niveles 2 (margen/IGV, Fase 2) y
- * 3 (tracking/conversión, Fase 3) marcados Próximamente. */
+/** Informes y estadísticas (RF-MET-01): selector de 3 niveles,
+ * todos funcionales con datos reales del API. */
 export default function InformesPage() {
   const { accessToken, restaurando } = useAuth();
   const slug = slugActivo();
@@ -76,8 +74,8 @@ export default function InformesPage() {
 
   return (
     <AdminShell>
-      <div className="page-head">
-        <div>
+      <div className="page-head" style={{ flexWrap: 'wrap' }}>
+        <div className="min-w-0">
           <h2>Informes y estadísticas</h2>
           <p className="muted small" style={{ margin: '4px 0 0' }}>
             Cómo va tu negocio · Tienda activa: <b>{slug}</b>
@@ -86,14 +84,14 @@ export default function InformesPage() {
       </div>
 
       {/* Selector de nivel */}
-      <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="Nivel de detalle">
+      <div className="mb-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap md:overflow-visible md:pb-0" role="tablist" aria-label="Nivel de detalle">
         {(
           [
-            [1, 'Nivel 1 · Simple', 'Ventas y pedidos de un vistazo', true],
-            [2, 'Nivel 2 · Negocio', 'Margen, IGV y comparativa', true],
-            [3, 'Nivel 3 · Avanzado', 'Conversión y curvas 30 días', true],
+            [1, 'Nivel 1 · Simple', 'Ventas y pedidos de un vistazo'],
+            [2, 'Nivel 2 · Negocio', 'Margen, IGV y comparativa'],
+            [3, 'Nivel 3 · Avanzado', 'Conversión y curvas 30 días'],
           ] as const
-        ).map(([n, titulo, sub, disponible]) => {
+        ).map(([n, titulo, sub]) => {
           const activo = nivel === n;
           return (
             <button
@@ -101,21 +99,18 @@ export default function InformesPage() {
               type="button"
               role="tab"
               aria-selected={activo}
-              disabled={!disponible}
               onClick={() => setNivel(n)}
-              title={!disponible ? 'Próximamente' : undefined}
-              className={`cursor-pointer rounded-2xl border-none px-4 py-2.5 text-left transition-colors ${
+              className={`min-h-[38px] shrink-0 cursor-pointer rounded-2xl border-none px-4 py-2.5 text-left transition-colors ${
                 activo ? 'bg-[#303030] text-white' : 'bg-white text-[#303030]'
-              } ${disponible ? '' : 'cursor-not-allowed opacity-60'}`}
+              }`}
             >
               <span className="flex items-center gap-1.5 text-[13px] font-bold">
-                {!disponible && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
                 {titulo}
               </span>
               <span
                 className={`mt-0.5 block text-[11px] ${activo ? 'text-white/70' : 'text-[#565d6d]'}`}
               >
-                {disponible ? sub : 'Próximamente'}
+                {sub}
               </span>
             </button>
           );
@@ -309,14 +304,14 @@ function NivelSimple({ datos }: { datos: MetricasResumen }) {
             {(datos.stockBajo ?? []).slice(0, 10).map((a) => (
               <li
                 key={a.varianteId}
-                className="flex items-center justify-between gap-3 rounded-xl bg-[#fdf3e0] px-3.5 py-2.5"
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-[#fdf3e0] px-3.5 py-2.5"
               >
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1 basis-40">
                   <span className="block truncate text-[13px] font-bold text-[#303030]">
                     {a.productoTitulo} · {a.sku}
                   </span>
                 </span>
-                <span className="flex shrink-0 items-center gap-2">
+                <span className="flex shrink-0 flex-wrap items-center gap-2">
                   <span className="inline-block rounded-full bg-[#8a6116] px-2.5 py-1 text-[11px] font-bold text-white">
                     Quedan {a.vendible}
                   </span>
@@ -594,10 +589,10 @@ function NivelAvanzado({ datos }: { datos: MetricasResumen }) {
             .map((p) => (
               <li
                 key={p.fecha}
-                className="flex items-center justify-between gap-3 rounded-xl bg-[#f1f2f4] px-3.5 py-2.5"
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-[#f1f2f4] px-3.5 py-2.5"
               >
                 <span className="text-[13px] font-bold text-[#303030]">{p.dia}</span>
-                <span className="muted small">
+                <span className="muted small text-right">
                   {p.visitas} {p.visitas === 1 ? 'visita' : 'visitas'} · {p.pedidos}{' '}
                   {p.pedidos === 1 ? 'pedido' : 'pedidos'} · {formatoSoles(p.ventas)}
                 </span>

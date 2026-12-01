@@ -1,14 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Check, Gift, Heart, Lock, Minus, Plus, Recycle, ShieldCheck, ShoppingBag, TicketPercent, Trash2, Truck, X } from 'lucide-react';
+import { Check, Gift, Heart, Lock, Minus, Plus, ShoppingBag, TicketPercent, Trash2, X } from 'lucide-react';
 import { IndiceCart } from '../../vitrina/indice/Cart';
 import { agregarAlCarrito, cambiarCantidad, detalleProducto, listarProductos, obtenerCarrito, quitarLinea } from '../../vitrina/gummi/api';
 import type { CardProducto, CarritoVitrina } from '../../vitrina/gummi/tipos';
 import { acentoDe, formatoPrecio } from '../../vitrina/gummi/tipos';
 import { useVitrinaCtx } from '../../vitrina/VitrinaContext';
-
-/** Umbral mock de envío gratis (TODO(mock): el back aún no expone regla de envío gratis). */
-const UMBRAL_ENVIO_GRATIS = 150;
 
 /** Bolsa `/t/:slug/carrito`: líneas del back + subtotal. El header mínimo
  * ("Tu bolsa (N)" + X) lo pinta VitrinaLayout en modo carrito. */
@@ -132,9 +129,6 @@ export default function CarritoPage() {
   const subtotal = carrito?.subtotal ?? lineas.reduce((n, l) => n + l.total, 0);
   const unidades = lineas.reduce((n, l) => n + l.cantidad, 0);
   const extra = productos[0] ?? null;
-  /* TODO(mock): umbral de envío gratis; el back aún no expone la regla. */
-  const progresoEnvio = Math.min(100, Math.round((subtotal / UMBRAL_ENVIO_GRATIS) * 100));
-  const envioGratis = subtotal >= UMBRAL_ENVIO_GRATIS;
 
   if (esIndice) {
     return (
@@ -176,44 +170,6 @@ export default function CarritoPage() {
           </div>
         ) : (
           <>
-            {/* Banda incentivo envío gratis (TODO(mock): umbral no validado por el back) */}
-            <section className="w-full bg-[#fff8f6] px-4 py-3 lg:px-6" aria-label="Progreso de envío gratis">
-              <div className="mx-auto flex max-w-[1280px] flex-col items-center justify-between gap-3 rounded-xl bg-white p-4 shadow-sm md:flex-row">
-                <div className="flex w-full items-center gap-3 md:w-auto">
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#fff8f6]"
-                    style={{ color: acentoDe(tienda) }}
-                  >
-                    <Truck className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div className="flex-1">
-                    <p className="m-0 text-[14px] font-semibold">
-                      {envioGratis ? (
-                        <>¡Desbloqueaste el <span className="font-bold" style={{ color: acentoDe(tienda) }}>envío gratis</span>!</>
-                      ) : (
-                        <>¡Solo te faltan <span className="font-bold" style={{ color: acentoDe(tienda) }}>{formatoPrecio(UMBRAL_ENVIO_GRATIS - subtotal)}</span> para el envío gratis!</>
-                      )}
-                    </p>
-                    <p className="m-0 text-[13px] text-[#9d9d9d]">
-                      Los pedidos sobre {formatoPrecio(UMBRAL_ENVIO_GRATIS)} tienen envío gratis.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex w-full flex-col gap-1 md:w-80">
-                  <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.08em] text-[#9d9d9d]">
-                    <span>Progreso: {formatoPrecio(subtotal)} / {formatoPrecio(UMBRAL_ENVIO_GRATIS)}</span>
-                    <span style={{ color: acentoDe(tienda) }}>{progresoEnvio}% alcanzado</span>
-                  </div>
-                  <div className="h-2.5 overflow-hidden rounded-full bg-[#f0e6e2]" role="progressbar" aria-valuenow={progresoEnvio} aria-valuemin={0} aria-valuemax={100} aria-label="Progreso a envío gratis">
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{ width: `${progresoEnvio}%`, background: acentoDe(tienda) }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </section>
-
             <section className="w-full px-4 py-8 lg:px-6">
               <div className="mx-auto max-w-[1280px]">
                 <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
@@ -375,25 +331,9 @@ export default function CarritoPage() {
                         </p>
                       </div>
                     </div>
+                </div>
 
-                    <div className="grid grid-cols-1 gap-4 py-1 sm:grid-cols-3">
-                      {[
-                        { icon: ShieldCheck, title: 'Garantía de 30 días', text: 'Si no te encanta, lo cambiamos.' },
-                        { icon: Recycle, title: 'Empaque responsable', text: 'Cuidamos cada envío.' },
-                        { icon: Truck, title: 'Despacho con seguimiento', text: 'Rastrea tu pedido.' },
-                      ].map(({ icon: Icon, title, text }) => (
-                        <div key={title} className="flex items-center gap-3 rounded-lg bg-white p-4 shadow-sm">
-                          <Icon className="h-[26px] w-[26px] shrink-0" style={{ color: acentoDe(tienda) }} aria-hidden="true" />
-                          <div>
-                            <span className="block text-[14px] font-bold">{title}</span>
-                            <span className="text-[13px] text-[#9d9d9d]">{text}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="lg:col-span-4 lg:sticky lg:top-24">
+                <div className="lg:col-span-4 lg:sticky lg:top-24">
                     <div className="flex flex-col gap-4 rounded-xl bg-white p-5 shadow-md sm:p-6">
                       <h2 className="m-0 pb-1 text-[20px] font-bold">Resumen del pedido</h2>
                       <div className="space-y-2 text-[14px] text-[#9d9d9d]">
@@ -466,13 +406,6 @@ export default function CarritoPage() {
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-center gap-2 rounded-lg bg-[#fff8f6] px-2 py-2 text-center text-[13px] text-[#9d9d9d]">
-                        <span>
-                          O 4 pagos sin intereses de <strong className="text-[#454545]">{formatoPrecio(subtotal / 4)}</strong> con
-                        </span>
-                        <span className="rounded bg-[#454545] px-1.5 py-0.5 text-[11px] font-bold text-white">Cuotas</span>
-                      </div>
-
                       <Link
                         to={`/checkout/${slug}`}
                         className="mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-4 text-[13px] font-bold uppercase tracking-[0.12em] text-white no-underline shadow-md transition-all active:scale-[0.99]"
@@ -481,7 +414,7 @@ export default function CarritoPage() {
                         <Lock className="h-[18px] w-[18px]" aria-hidden="true" /> Continuar al checkout · {formatoPrecio(subtotal)}
                       </Link>
                       <div className="flex items-center justify-center gap-2 text-center text-[13px] text-[#9d9d9d]">
-                        <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Pago 100% seguro con cifrado
+                        <Lock className="h-4 w-4" aria-hidden="true" /> Pago simulado · Sin cargos reales
                       </div>
                     </div>
                   </div>

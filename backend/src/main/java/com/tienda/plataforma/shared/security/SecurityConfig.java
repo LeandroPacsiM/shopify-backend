@@ -91,6 +91,9 @@ public class SecurityConfig {
 						.requestMatchers("/auth/invitaciones", "/auth/invitaciones/**").authenticated()
 						.requestMatchers("/auth/tiendas").authenticated()
 						.requestMatchers("/auth/**", "/swagger-ui/**", "/v3/api-docs/**", "/api/webhooks/**").permitAll()
+						// WebSocket nativo en /ws: el handshake no lleva JWT; la
+						// autenticación ocurre en el frame STOMP CONNECT (WsAuthInterceptor).
+						.requestMatchers("/ws", "/ws/**").permitAll()
 .requestMatchers(HttpMethod.GET, "/api/tiendas").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/storefront/*/productos",
 								"/api/storefront/*/productos/**", "/api/storefront/*/imagenes/**",

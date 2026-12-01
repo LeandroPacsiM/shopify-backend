@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: {
       '/auth': 'http://localhost:8080',
       '/api': 'http://localhost:8080',
+      '/ws': { target: 'http://localhost:8080', ws: true },
     },
   },
 })

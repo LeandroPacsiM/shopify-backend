@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import Logo from './Logo';
+import { Navbar } from '../../pages/marketing/LandingPage';
 
 const PASOS = [
-  { titulo: 'Crea tu cuenta', texto: 'Registro staff en segundos, sin tarjeta.' },
+  { titulo: 'Crea tu cuenta', texto: 'Regístrate en segundos y crea tu tienda.' },
   { titulo: 'Activa tu tienda', texto: 'Tu tienda nace con prueba y tú como propietario.' },
-  { titulo: 'Protege el acceso', texto: 'Verificación en dos pasos antes de vender.' },
+  { titulo: 'Protege tu acceso (opcional)', texto: 'Activa la verificación en dos pasos cuando quieras.' },
 ];
 
 export default function AuthLayout({
@@ -20,19 +21,22 @@ export default function AuthLayout({
   pie?: ReactNode;
 }) {
   return (
-    <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[1.1fr_1fr]">
-      <aside className="hidden flex-col gap-12 bg-[#0c0c0c] px-12 py-10 text-white lg:flex">
-        <Link to="/login" aria-label="Inicio">
-          <Logo />
-        </Link>
-        <div>
-          <h1 className="m-0 text-[clamp(34px,4vw,54px)] font-extrabold leading-[1.05] tracking-tight">
-            Making Commerce Better for Everyone
-          </h1>
-          <p className="mt-4 max-w-[46ch] text-[17px] text-white/70">
-            La plataforma para vender donde sea. Empieza con tu tienda de prueba.
-          </p>
-        </div>
+    <div className="flex min-h-screen flex-col">
+      {/* Mismo navbar del landing para entrar/salir parejo. */}
+      <Navbar variante="claro" />
+      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[1.1fr_1fr]">
+        <aside className="hidden flex-col gap-12 bg-[#0c0c0c] px-12 py-10 text-white lg:flex">
+          <Link to="/" aria-label="Volver al inicio">
+            <Logo />
+          </Link>
+          <div>
+            <h1 className="m-0 text-[clamp(34px,4vw,54px)] font-extrabold leading-[1.05] tracking-tight">
+              Tu tienda online, a tu manera
+            </h1>
+            <p className="mt-4 max-w-[46ch] text-[17px] text-white/70">
+              Crea tu tienda, gestiona productos, inventario y pedidos, y vende directo a tus clientes.
+            </p>
+          </div>
         <ul className="mt-auto flex list-none flex-col gap-3.5 p-0">
           {PASOS.map((p, i) => (
             <li key={p.titulo} className="flex items-start gap-3 text-sm text-white/85">
@@ -47,14 +51,15 @@ export default function AuthLayout({
           ))}
         </ul>
       </aside>
-      <main className="flex items-center justify-center bg-canvas p-6 lg:p-10">
-        <section className="w-full max-w-[440px] rounded-xl border border-[#e1e3e5] bg-white p-7 shadow-[0_1px_2px_rgba(0,0,0,0.06)]">
+      <main className="flex flex-1 items-center justify-center bg-canvas p-6 sm:p-8 lg:p-10">
+        <section className="w-full max-w-[440px] rounded-xl border border-[#e1e3e5] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.06)] sm:p-7">
           <h2 className="m-0 text-[22px] font-bold tracking-tight text-ink">{titulo}</h2>
           <p className="mb-5 mt-1 text-sm text-subdued">{subtitulo}</p>
           {children}
           {pie && <div className="mt-[18px] text-center text-[13px] text-subdued">{pie}</div>}
         </section>
       </main>
+      </div>
     </div>
   );
 }

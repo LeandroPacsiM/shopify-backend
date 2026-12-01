@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Navigate } from 'react-router-dom';
-import { MapPin, Plus, Search, Store as StoreIcon } from 'lucide-react';
+import { Link, Navigate } from 'react-router-dom';
+import { ChevronLeft, MapPin, Plus, Search, Store as StoreIcon } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthContext';
 import { slugActivo } from '../../features/equipo/api';
 import { crearUbicacion, listarUbicaciones, type Ubicacion } from '../../features/inventario/api';
@@ -103,6 +103,13 @@ export default function SucursalesPage() {
       }
     >
       <div className="mx-auto flex max-w-[860px] flex-col gap-4 pb-16">
+        <Link
+          to="/tienda/configuracion"
+          className="inline-flex items-center gap-1 text-[14px] font-semibold text-zinc-600 lg:hidden"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          Configuración
+        </Link>
         <div>
           <h1 className="m-0 text-xl font-bold tracking-tight text-[#202223]">Sucursales</h1>
           <p className="mt-1 text-xs text-[#6d7175]">

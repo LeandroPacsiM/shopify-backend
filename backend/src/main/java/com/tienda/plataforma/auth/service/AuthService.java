@@ -175,8 +175,7 @@ public class AuthService {
 	}
 
 	/** Paso 1: password. Persiste el contador aunque el intento responda 401.
-	 * ADR-017: sin enrolar también responde challenge (`requiereTotp=true`,
-	 * señal de enrolar primero); la sesión limitada sale en el paso 2. */
+	 * 2FA opcional: solo pide código quien lo activó; el resto entra directo. */
 	@Transactional(noRollbackFor = NoAutorizadoException.class)
 	public ChallengeResponse login(LoginRequest req) {
 		Usuario usuario = buscarVigente(req.email());
@@ -185,13 +184,13 @@ public class AuthService {
 			throw new NoAutorizadoException("credenciales inválidas");
 		}
 		exigirVerificado(usuario);
-		return new ChallengeResponse(true, Boolean.TRUE.equals(usuario.getTotpHabilitado()));
+		boolean conTotp = Boolean.TRUE.equals(usuario.getTotpHabilitado());
+		return new ChallengeResponse(conTotp, conTotp);
 	}
 
-	/** Paso 2: TOTP o backup code; persiste fallos y emite JWT + refresh si valida.
-	 * ADR-017: sin enrolar no hay qué verificar — password + email verificado
-	 * bastan para sesión limitada (`mfa=pendiente`, la emite `emitirSesion`
-	 * por el flag); el deny-list la contiene hasta enrolar. */
+	/** Paso 2: TOTP o backup code (solo quien activó 2FA); persiste fallos y
+	 * emite JWT + refresh si valida. Sin 2FA el password basta y la sesión
+	 * nace completa: el 2FA ya no limita nada. */
 	@Transactional(noRollbackFor = NoAutorizadoException.class)
 	public SesionEmitida verificarTotpLogin(TotpLoginRequest req, String ip, String agente) {
 		Usuario usuario = buscarVigente(req.email());
@@ -418,10 +417,9 @@ public class AuthService {
 		sesion.setCreadoEn(Instant.now());
 		sesiones.save(sesion);
 		List<String> roles = usuarioRoles.nombresDeRoles(usuario.getId());
-		// ADR-017: el flag decide el JWT; sin enrolar sale limitado.
-		String access = Boolean.TRUE.equals(usuario.getTotpHabilitado())
-				? jwtService.acceso(usuario.getId(), roles)
-				: jwtService.accesoLimitado(usuario.getId());
+		// 2FA opcional: ya no limita ni desbloquea. La sesión staff siempre
+		// nace completa; quien activó 2FA solo la usa para entrar.
+		String access = jwtService.acceso(usuario.getId(), roles);
 		return new SesionEmitida(access, plano, roles);
 	}
 

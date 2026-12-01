@@ -200,15 +200,16 @@ class AuthDurabilityTest {
 	}
 
 	@Test
-	void refreshRotaYReemiteLimitadaSiTotpSigueDeshabilitado() throws Exception {
+	void refreshRotaYReemiteCompletaSiTotpSigueDeshabilitado() throws Exception {
 		Usuario usuario = nuevoUsuario("refresh-totp-off-");
 		UUID familia = UUID.randomUUID();
 		String refresh = "refresh-totp-off-" + UUID.randomUUID();
 		sesiones.save(nuevaSesion(usuario, familia, refresh));
 
-		// ADR-017: sin 2FA no se revoca; se rota y se re-emite limitada.
+		// 2FA opcional: sin 2FA el refresh rota y re-emite sesión completa.
 		AuthService.SesionEmitida emitida = authService.refresh(refresh, null, null);
-		assertTrue(jwtService.esMfaPendiente(jwtService.verificarStaff(emitida.accessToken())));
+		assertEquals(JwtService.MFA_COMPLETA,
+				jwtService.verificarStaff(emitida.accessToken()).getClaim("mfa").asString());
 
 		Sesion anterior = sesiones.findByTokenHash(hash(refresh)).orElseThrow();
 		assertNotNull(anterior.getRevocadoEn());

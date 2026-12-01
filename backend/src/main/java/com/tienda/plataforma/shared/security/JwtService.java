@@ -15,8 +15,8 @@ import com.auth0.jwt.interfaces.DecodedJWT;
 /** JWT de acceso (60 min por defecto, `jwt.access-minutos`). El refresh
  * opaco lo guarda `sesiones`. Audiencias disjuntas (ADR-016):
  * `tienda-admin` (staff) y `tienda-storefront` (CUSTOMER); ningún filtro
- * acepta la ajena. Claim `mfa` (ADR-017): `completa` (2FA verificado) o
- * `pendiente` (trial pre-2FA: solo crear tienda, enrolar y lectura/catálogo). */
+ * acepta la ajena. Claim `mfa` informativo: siempre `completa` (el 2FA es
+ * opcional y ya no limita ni desbloquea nada). */
 @Service
 public class JwtService {
 
@@ -28,12 +28,6 @@ public class JwtService {
 	public static final String AMBITO_CUSTOMER = "cliente";
 	public static final String CLAIM_MFA = "mfa";
 	public static final String MFA_COMPLETA = "completa";
-	public static final String MFA_PENDIENTE = "pendiente";
-	/**
-	 * Autoridad no-ROLE con la que `JwtFilter` marca la sesión limitada
-	 * para que el authorization manager la contenga sin releer el JWT.
-	 */
-	public static final String AUTORIDAD_MFA_PENDIENTE = "MFA_PENDIENTE";
 
 	private final Algorithm algoritmo;
 	private final String emisor = "plataforma-tiendas";
@@ -59,35 +53,6 @@ public class JwtService {
 				.withExpiresAt(Date.from(expira))
 				.withIssuedAt(new Date())
 				.sign(algoritmo);
-	}
-
-	/**
-	 * Access staff limitado pre-2FA (trial estilo-Shopify, ADR-017): misma
-	 * `aud`/ámbito/`sub`, array `roles` vacío explícito (el filtro mapea
-	 * sin NPE) y `mfa=pendiente`. Solo abre crear tienda, enrolar TOTP y
-	 * lectura/catálogo; el deny-list de superficies bloquea el resto.
-	 */
-	public String accesoLimitado(Long usuarioId) {
-		Instant expira = Instant.now().plusSeconds(accessMinutos * 60);
-		return JWT.create()
-				.withIssuer(emisor)
-				.withAudience(AUD_STAFF)
-				.withClaim("ambito", AMBITO_STAFF)
-				.withClaim(CLAIM_MFA, MFA_PENDIENTE)
-				.withSubject(String.valueOf(usuarioId))
-				.withArrayClaim("roles", new String[0])
-				.withExpiresAt(Date.from(expira))
-				.withIssuedAt(new Date())
-				.sign(algoritmo);
-	}
-
-	/**
-	 * Solo el `mfa=pendiente` explícito limita. Tokens emitidos antes de
-	 * este cambio (sin claim, vida corta) se tratan como completos: el
-	 * código antiguo solo emitía con 2FA enrolado y verificado.
-	 */
-	public static boolean esMfaPendiente(DecodedJWT jwt) {
-		return MFA_PENDIENTE.equals(jwt.getClaim(CLAIM_MFA).asString());
 	}
 
 	/** Access CUSTOMER (igual vigencia que staff): `sub=cliente:{id}`, sin roles. */

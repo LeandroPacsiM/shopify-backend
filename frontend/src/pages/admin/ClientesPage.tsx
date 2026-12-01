@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
+import { Link2 } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthContext';
 import { slugActivo } from '../../features/equipo/api';
 import { detalleCliente, listarClientes, type Cliente } from '../../features/clientes/api';
 import AdminShell from '../../shared/components/AdminShell';
 
-type Filtro = 'todos' | 'conPedidos' | 'sinPedidos' | 'marketing';
+type Filtro = 'todos' | 'conPedidos' | 'sinPedidos';
 
 /** Iniciales para el avatar (2 letras). */
 function iniciales(c: Cliente): string {
@@ -40,6 +41,7 @@ export default function ClientesPage() {
   const [clientes, setClientes] = useState<Cliente[] | null>(null);
   const [elegido, setElegido] = useState<Cliente | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const slug = slugActivo();
@@ -73,7 +75,6 @@ export default function ClientesPage() {
     return clientes.filter((c) => {
       if (filtro === 'conPedidos' && c.pedidos === 0) return false;
       if (filtro === 'sinPedidos' && c.pedidos > 0) return false;
-      if (filtro === 'marketing' && !c.aceptaMarketing) return false;
       if (q) {
         const hay = `${c.nombre ?? ''} ${c.apellido ?? ''} ${c.email}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -82,21 +83,40 @@ export default function ClientesPage() {
     });
   }, [clientes, busqueda, filtro]);
 
+  async function alCopiarEnlace() {
+    if (!slug) return;
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/t/${slug}`);
+      setError(null);
+      setAviso('Enlace de tu vitrina copiado.');
+    } catch {
+      setError('No se pudo copiar el enlace.');
+    }
+  }
+
   const chips: Array<{ id: Filtro; etiqueta: string }> = [
     { id: 'todos', etiqueta: 'Todos' },
     { id: 'conPedidos', etiqueta: 'Con pedidos' },
     { id: 'sinPedidos', etiqueta: 'Sin pedidos' },
-    { id: 'marketing', etiqueta: 'Acepta marketing' },
   ];
+
+  const conteos = useMemo(() => {
+    const lista = clientes ?? [];
+    return {
+      todos: lista.length,
+      conPedidos: lista.filter((c) => c.pedidos > 0).length,
+      sinPedidos: lista.filter((c) => c.pedidos === 0).length,
+    } as Record<Filtro, number>;
+  }, [clientes]);
 
   return (
     <AdminShell>
-      <div className="page-head">
-        <div>
-          <div className="flex items-center gap-3">
-            <h2>Clientes</h2>
+      <div className="page-head" style={{ flexWrap: 'wrap' }}>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="m-0">Clientes</h2>
             {clientes && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#0d5926]/20 bg-[#f0f7f2] px-2.5 py-0.5 text-xs font-semibold text-[#0d5926]">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0d5926]/20 bg-[#f0f7f2] px-2.5 py-0.5 text-xs font-semibold text-[#0d5926]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#0d5926]" />
                 {clientes.length} {clientes.length === 1 ? 'cuenta' : 'cuentas'}
               </span>
@@ -108,15 +128,17 @@ export default function ClientesPage() {
         </div>
         <button
           type="button"
-          disabled
-          title="Exportar lista (disponible próximamente)"
-          className="cursor-not-allowed rounded-lg border border-[#e1e3e5] bg-white px-3.5 py-2 text-xs font-semibold text-[#6d7175] opacity-60 shadow-sm"
+          onClick={() => void alCopiarEnlace()}
+          title="Copiar enlace de tu vitrina"
+          className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#e1e3e5] bg-white px-3.5 py-2 text-xs font-semibold text-[#6d7175] shadow-sm transition hover:text-[#202223] sm:w-auto"
         >
-          Exportar lista
+          <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+          Vitrina
         </button>
       </div>
 
       {error && <p className="banner banner-error">{error}</p>}
+      {aviso && <p className="banner">{aviso}</p>}
 
       {!clientes && !error && <p className="muted">Cargando…</p>}
 
@@ -163,7 +185,7 @@ export default function ClientesPage() {
                   className="w-full rounded-lg border border-[#e1e3e5] bg-[#f6f6f7] py-1.5 pl-9 pr-3 text-xs text-[#202223] outline-none placeholder-[#6d7175] focus:border-[#0d5926] focus:ring-1 focus:ring-[#0d5926]"
                 />
               </div>
-              <div className="flex w-full items-center gap-1.5 overflow-x-auto pb-1 md:w-auto md:pb-0">
+              <div className="flex w-full items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:w-auto md:pb-0">
                 {chips.map((ch) => {
                   const activo = filtro === ch.id;
                   return (
@@ -171,21 +193,21 @@ export default function ClientesPage() {
                       key={ch.id}
                       type="button"
                       onClick={() => setFiltro(ch.id)}
-                      className={`whitespace-nowrap rounded-lg border px-3 py-1 text-xs font-semibold transition-colors ${
+                      className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-lg border px-3 py-1 text-xs font-semibold transition-colors ${
                         activo
                           ? 'border-[#0d5926]/30 bg-[#f0f7f2] text-[#0d5926] shadow-xs'
                           : 'border-[#e1e3e5] bg-white text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]'
                       }`}
                     >
-                      {ch.etiqueta}
+                      {ch.etiqueta} ({conteos[ch.id] ?? 0})
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Tabla */}
-            <div className="overflow-hidden rounded-xl border border-[#e1e3e5] bg-white shadow-sm">
+            {/* Tabla (desktop) */}
+            <div className="hidden overflow-hidden rounded-xl border border-[#e1e3e5] bg-white shadow-sm md:block">
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
@@ -293,12 +315,60 @@ export default function ClientesPage() {
                 </table>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[#e1e3e5] bg-[#f6f6f7] p-3 text-xs text-[#6d7175]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e1e3e5] bg-[#f6f6f7] p-3 text-xs text-[#6d7175]">
                 <span>
                   Mostrando {filtrados.length} de {clientes.length}{' '}
                   {clientes.length === 1 ? 'cliente registrado' : 'clientes registrados'}
                 </span>
               </div>
+            </div>
+
+            {/* Móvil: tarjetas apiladas; tocan para ver la ficha abajo */}
+            <div className="flex flex-col gap-3 md:hidden">
+              {filtrados.length === 0 && (
+                <div className="card">
+                  <p className="m-0 text-center text-xs text-[#6d7175]">
+                    Sin resultados para esta búsqueda o filtro.
+                  </p>
+                </div>
+              )}
+              {filtrados.map((c) => {
+                const seleccionado = elegido?.id === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => void verFicha(c.id)}
+                    className={`block w-full rounded-xl border bg-white p-4 text-left shadow-sm transition-colors ${
+                      seleccionado ? 'border-[#0d5926]' : 'border-[#e1e3e5]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#202223] text-xs font-bold text-white">
+                        {iniciales(c)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="m-0 truncate text-[14px] font-bold text-[#202223]">
+                          {nombreCompleto(c)}
+                        </p>
+                        <p className="m-0 truncate text-[11px] text-[#6d7175]">{c.email}</p>
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          c.pedidos > 0
+                            ? 'border border-[#e1e3e5] bg-[#f6f6f7] text-[#202223]'
+                            : 'border border-[#e1e3e5] bg-[#f6f6f7] text-[#6d7175]'
+                        }`}
+                      >
+                        {c.pedidos} {c.pedidos === 1 ? 'pedido' : 'pedidos'}
+                      </span>
+                    </div>
+                    <p className="m-0 mt-2 text-[11px] text-[#6d7175]">
+                      {c.telefono || 'Sin teléfono'} · {c.aceptaMarketing ? 'Acepta marketing' : 'Sin marketing'}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -378,17 +448,15 @@ export default function ClientesPage() {
                   </div>
 
                   <div>
-                    <button
-                      type="button"
-                      disabled
-                      title="Ver pedidos de este cliente (disponible próximamente)"
-                      className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-[#0d5926]/30 bg-[#f0f7f2] px-4 py-2.5 text-xs font-semibold text-[#0d5926] opacity-60"
+                    <Link
+                      to="/tienda/pedidos"
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#0d5926]/30 bg-[#f0f7f2] px-4 py-2.5 text-xs font-semibold text-[#0d5926] no-underline"
                     >
                       <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
                       </svg>
-                      Ver pedidos de este cliente
-                    </button>
+                      Ver pedidos de la tienda
+                    </Link>
                   </div>
                 </div>
               </div>
@@ -401,7 +469,7 @@ export default function ClientesPage() {
                 </div>
                 <h3 className="text-xs font-bold text-[#202223]">Selecciona un cliente</h3>
                 <p className="mt-1 text-[11px] leading-relaxed text-[#6d7175]">
-                  Haz clic en una fila de la tabla para ver su ficha completa.
+                  Toca un cliente para ver su ficha completa.
                 </p>
               </div>
             )}

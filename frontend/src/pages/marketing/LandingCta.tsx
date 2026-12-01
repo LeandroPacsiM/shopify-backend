@@ -8,7 +8,7 @@ export default function LandingCta() {
     >
       <div className="flex w-full max-w-[832px] flex-col items-center gap-6">
         <div className="text-center">
-          <h2 className="text-[48px] font-bold leading-[56px] tracking-[-0.96px] text-black">
+          <h2 className="text-[30px] font-bold leading-[38px] tracking-[-0.6px] md:text-[48px] md:leading-[56px] md:tracking-[-0.96px] text-black">
             Haz crecer
             <br />
             tu negocio aquí

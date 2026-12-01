@@ -160,7 +160,7 @@ export function VitrinaLayout() {
 
         {esIndice ? <IndiceFooter tienda={tienda} /> : <GummiFooter tienda={tienda} />}
         {!esIndice && <GummiTabs tienda={tienda} activo={tabActivo} />}
-        <StorefrontChatWidget />
+        <StorefrontChatWidget encimaTabs={!esIndice} />
       </div>
     </VitrinaContexto.Provider>
   );

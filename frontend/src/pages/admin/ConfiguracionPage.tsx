@@ -12,6 +12,7 @@ import {
 import { crearMetodo, listarMetodos, type MetodoEnvioAdmin } from '../../features/envios/api';
 import AdminShell from '../../shared/components/AdminShell';
 import SettingsSidebar from '../../shared/components/SettingsSidebar';
+import AjustesListaMovil from '../../shared/components/AjustesListaMovil';
 import { letrasTienda } from '../../shared/components/StoreSwitcher';
 
 const PROXIMAMENTE = 'Disponible próximamente: aún no se puede configurar.';
@@ -114,6 +115,15 @@ export default function ConfiguracionPage() {
       }
     >
       <div className="mx-auto flex max-w-[860px] flex-col gap-4 pb-16">
+        <AjustesListaMovil
+          activo="general"
+          nombre={tienda?.nombre ?? null}
+          slug={slugLocal}
+          colorPrincipal={tienda?.colorPrincipal ?? null}
+        />
+        {/* En móvil solo la lista (estilo Shopify): el contenido de General
+            vive aquí mismo pero oculto hasta lg. */}
+        <div className="hidden flex-col gap-4 lg:contents">
         <section className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span
@@ -324,7 +334,8 @@ export default function ConfiguracionPage() {
             </p>
             {metodos.length === 0 ? (
               <p className="mt-3 rounded-[10px] bg-[#f3f3f3] p-[10px] text-[13px] text-[#565d6d]">
-                Sin métodos todavía: sin esto el checkout no deja continuar.
+                Sin métodos todavía: el checkout sigue funcionando sin costo de envío
+                (S/ 0.00); tú coordinas la entrega con el cliente.
               </p>
             ) : (
               <ul className="m-0 mt-3 list-none divide-y divide-[#e8e8ed] rounded-[10px] border border-[#e8e8ed] p-0">
@@ -381,6 +392,7 @@ export default function ConfiguracionPage() {
           >
             {guardando ? 'Guardando…' : 'Guardar cambios'}
           </button>
+        </div>
         </div>
       </div>
     </AdminShell>

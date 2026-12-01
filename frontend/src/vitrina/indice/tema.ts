@@ -143,7 +143,7 @@ export const SECCIONES_INDICE: Array<{
 ];
 
 export const TEMA_INDICE_POR_DEFECTO: TemaIndice = {
-  anuncio: { visible: true, texto: 'Compra directa · Pago 100% seguro' },
+  anuncio: { visible: true, texto: 'Compra directa · Sin intermediarios' },
   portada: {
     visible: true,
     etiqueta: 'Colección 2026',
@@ -158,24 +158,23 @@ export const TEMA_INDICE_POR_DEFECTO: TemaIndice = {
     visible: true,
     items: [
       { titulo: 'Directo', texto: 'Del catálogo de tu tienda.' },
-      { titulo: 'Despacho', texto: 'Coordinado con la tienda.' },
-      { titulo: 'Garantía', texto: 'Compra protegida.' },
-      { titulo: 'Pago seguro', texto: 'Cifrado en el checkout.' },
+      { titulo: 'Coordinado', texto: 'Trato directo con el dueño.' },
+      { titulo: 'Local', texto: 'Apoyas el comercio de tu ciudad.' },
     ],
   },
   boletin: {
     visible: true,
     titulo: 'Novedades',
-    texto: 'Déjanos tu correo y te avisamos de productos nuevos.',
+    texto: 'Muy pronto podrás suscribirte a las novedades por correo.',
   },
   deal: { visible: true, titulo: 'SELECCIÓN' },
   novedades: { visible: true, titulo: 'RECIÉN LLEGADOS' },
   editorial: {
     visible: true,
-    titulo: 'NUESTRA FORMA DE ELEGIR',
-    texto: 'Cada pieza de este índice pasó por nuestras manos antes que por las tuyas.',
+    titulo: 'NUESTRA SELECCIÓN',
+    texto: 'Elegido por la tienda, directo para ti.',
   },
-  galeria: { visible: true, titulo: '#ÍNDICE' },
+  galeria: { visible: true, titulo: 'GALERÍA' },
   shopAll: {
     visible: true,
     titulo: 'VER TODO EL ÍNDICE',

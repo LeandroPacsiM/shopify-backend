@@ -54,11 +54,6 @@ public class JwtFilter extends OncePerRequestFilter {
 							jwt.getClaim("roles").asList(String.class).stream()
 									.map(r -> new SimpleGrantedAuthority("ROLE_" + r))
 									.toList());
-					// ADR-017: la sesión limitada viaja como autoridad para que el
-					// authorization manager la contenga sin releer el JWT.
-					if (JwtService.esMfaPendiente(jwt)) {
-						autoridades.add(new SimpleGrantedAuthority(JwtService.AUTORIDAD_MFA_PENDIENTE));
-					}
 					var authentication = new UsernamePasswordAuthenticationToken(usuarioId, null, autoridades);
 					SecurityContextHolder.getContext().setAuthentication(authentication);
 					request.setAttribute("usuarioId", usuarioId);

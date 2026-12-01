@@ -29,6 +29,7 @@ public class PublicTiendaCatalogoController {
 	public List<TiendaPublicaResponse> listar() {
 		return tiendas.findAll().stream()
 				.filter(t -> Boolean.TRUE.equals(t.getActiva()))
+				.filter(t -> t.getSlug() == null || !t.getSlug().matches("^[a-z]{1,2}-[0-9a-f]{8}$"))
 				.map(t -> new TiendaPublicaResponse(t.getSlug(), t.getNombre(),
 						t.getDescripcion(), t.getLogoUrl(), t.getBannerUrl(),
 						t.getColorPrincipal(), t.getTemplateId()))

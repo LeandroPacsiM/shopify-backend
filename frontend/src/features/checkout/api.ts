@@ -113,7 +113,8 @@ export interface CrearOrdenInput {
   carritoToken: string;
   direccionEnvioId: number;
   direccionFacturacionId?: number | null;
-  metodoEnvioId: number;
+  /** Envío opcional: null = sin método, sin costo (el dueño coordina). */
+  metodoEnvioId?: number | null;
   codigoDescuento?: string | null;
   emailContacto?: string | null;
   telefonoContacto?: string | null;

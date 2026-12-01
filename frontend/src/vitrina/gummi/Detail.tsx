@@ -8,7 +8,6 @@ import {
   Minus,
   Plus,
   RotateCcw,
-  ShieldCheck,
   ShoppingBag,
   Star,
   Truck,
@@ -221,18 +220,9 @@ export function GummiDetail({ tienda, producto, relacionados, onAdd, esFavorito,
         </button>
       </div>
 
-      <div className="mt-2 grid grid-cols-3 gap-2 rounded-2xl bg-[#fff8f6] px-2 py-3 text-center">
-        {[
-          { icon: ShieldCheck, title: 'Garantía', text: 'Compra protegida' },
-          { icon: Truck, title: 'Despacho', text: 'Coordinado' },
-          { icon: RotateCcw, title: 'Cambios', text: 'Según política' },
-        ].map(({ icon: Icon, title, text }) => (
-          <div key={title} className="flex flex-col items-center gap-1 p-2">
-            <Icon className="h-[22px] w-[22px]" style={{ color: acento }} aria-hidden="true" />
-            <span className="text-[11px] font-bold uppercase tracking-[0.06em]">{title}</span>
-            <span className="text-[10px] leading-tight text-[#9d9d9d]">{text}</span>
-          </div>
-        ))}
+      <div className="mt-2 flex items-center justify-center gap-1.5 rounded-2xl bg-[#fff8f6] px-2 py-3 text-center">
+        <RotateCcw className="h-[18px] w-[18px]" style={{ color: acento }} aria-hidden="true" />
+        <span className="text-[11px] font-bold uppercase tracking-[0.06em]">Cambios · Según política</span>
       </div>
 
       <div className="mt-1 flex flex-col gap-2.5">
@@ -255,9 +245,9 @@ export function GummiDetail({ tienda, producto, relacionados, onAdd, esFavorito,
             )}
           </ul>
         </Accordion>
-        <Accordion id="shipping" icon={Truck} title="Despacho y cambios">
-          El despacho se coordina con {tienda.nombre} al confirmar tu compra. Los cambios siguen la
-          política de la tienda.
+        <Accordion id="shipping" icon={Truck} title="Cambios">
+          Los cambios se coordinan con {tienda.nombre} al confirmar tu compra y siguen la política
+          de la tienda.
         </Accordion>
       </div>
     </div>
@@ -375,21 +365,6 @@ export function GummiDetail({ tienda, producto, relacionados, onAdd, esFavorito,
         </section>
       )}
 
-      {/* Franja confianza */}
-      <section className="mx-auto max-w-[1280px] scroll-mt-32 px-4 pt-8 lg:px-6">
-        <div className="flex items-center justify-center gap-4 rounded-xl bg-[#fff8f6] px-4 py-3 text-[12px] font-semibold text-[#9d9d9d]">
-          <span className="flex items-center gap-1">
-            <RotateCcw className="h-3.5 w-3.5" style={{ color: acento }} aria-hidden="true" /> Cambios
-            según política
-          </span>
-          <span aria-hidden="true">•</span>
-          <span className="flex items-center gap-1">
-            <ShieldCheck className="h-3.5 w-3.5" style={{ color: acento }} aria-hidden="true" /> Pago
-            seguro
-          </span>
-        </div>
-      </section>
-
       {/* Barra compra móvil */}
       <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pt-3 shadow-[0_-6px_20px_rgba(69,69,69,0.08)] backdrop-blur-lg lg:hidden">
         <div className="mx-auto flex max-w-md items-center gap-3">
@@ -459,7 +434,7 @@ export function GummiDetail({ tienda, producto, relacionados, onAdd, esFavorito,
             to={`/t/${tienda.slug}/carrito`}
             className="shrink-0 text-[12px] font-bold tracking-[0.08em] text-[#ffb4a3] no-underline"
           >
-            VER BOLSA
+            VER CARRITO
           </Link>
         </div>
       </div>

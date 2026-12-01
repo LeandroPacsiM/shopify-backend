@@ -8,6 +8,7 @@ import {
   Home,
   LifeBuoy,
   LogOut,
+  Menu,
   MessageCircle,
   Palette,
   PanelLeftClose,
@@ -18,6 +19,7 @@ import {
   Store as StoreIconLucide,
   Tag,
   User,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthContext';
 import { slugActivo } from '../../features/equipo/api';
@@ -78,6 +80,22 @@ export default function AdminShell({
     }
   });
 
+  /** Drawer móvil (< lg): el sidebar de desktop se oculta y la navegación
+   * vive en un panel lateral sobre velo. Se cierra solo al cambiar de ruta. */
+  const [menuMovil, setMenuMovil] = useState(false);
+  /** Filtro del menú (drawer + sidebar): coincide con nombre o subsección. */
+  const [filtroMenu, setFiltroMenu] = useState('');
+  useEffect(() => {
+    setMenuMovil(false);
+    setFiltroMenu('');
+  }, [ruta]);
+  useEffect(() => {
+    document.body.style.overflow = menuMovil ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [menuMovil]);
+
   function alternarSidebar() {
     setColapsada((v) => {
       try {
@@ -135,11 +153,29 @@ export default function AdminShell({
     nav('/login', { replace: true });
   }
 
+  const qMenu = filtroMenu.trim().toLowerCase();
+  const menuFiltrado = qMenu
+    ? MENU.filter(
+        (n) =>
+          n.label.toLowerCase().includes(qMenu) ||
+          n.hijos?.some((h) => h.etiqueta.toLowerCase().includes(qMenu)),
+      )
+    : MENU;
+  const mostrarCanal =
+    !qMenu || 'tienda online'.includes(qMenu) || 'canales de ventas'.includes(qMenu);
+  let slugTienda: string | null = null;
+  try {
+    slugTienda = slugActivo();
+  } catch {
+    slugTienda = null;
+  }
+
   return (
-    <div className="flex min-h-screen bg-canvas text-ink">
-      {/* Sidebar full-height estilo Shopify actual (sin navbar superior). */}
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
+      <div className="flex min-w-0 flex-1">
+      {/* Sidebar (solo desktop). En móvil la navegación vive abajo. */}
       <aside
-        className={`sticky top-0 flex h-screen shrink-0 flex-col border-r border-[#262626] bg-[#1a1a1a] px-[10px] py-[15px] ${
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[#262626] bg-[#1a1a1a] px-[10px] py-[15px] lg:flex ${
           colapsada ? 'w-[64px] items-center' : 'w-[240px] items-stretch'
         }`}
       >
@@ -173,20 +209,28 @@ export default function AdminShell({
           </button>
         </div>
         {colapsada ? (
-          <div
+          <button
+            type="button"
+            onClick={alternarSidebar}
+            title="Expandir para buscar"
+            aria-label="Expandir para buscar"
             className="mb-3 mt-3 flex h-8 w-full items-center justify-center"
-            title="Buscar"
           >
             <Search size={18} className="shrink-0 text-zinc-400" />
-          </div>
+          </button>
         ) : (
-          <div className="mb-3 mt-3 flex h-7 w-full items-center gap-2 overflow-hidden rounded-lg bg-[#303030] px-2.5 hover:bg-[#383838]">
+          <label className="mb-3 mt-3 flex h-7 w-full items-center gap-2 overflow-hidden rounded-lg bg-[#303030] px-2.5 focus-within:ring-1 focus-within:ring-zinc-500">
             <Search size={14} className="shrink-0 text-zinc-400" />
-            <span className="min-w-0 flex-1 truncate text-xs text-zinc-400">Buscar</span>
-            <span className="shrink-0 text-[10px] text-zinc-400">Ctrl K</span>
-          </div>
+            <input
+              value={filtroMenu}
+              onChange={(e) => setFiltroMenu(e.target.value)}
+              placeholder="Buscar"
+              aria-label="Buscar en el menú"
+              className="min-w-0 flex-1 bg-transparent text-xs text-zinc-200 outline-none placeholder:text-zinc-500"
+            />
+          </label>
         )}
-          {MENU.map((n) => (
+          {menuFiltrado.map((n) => (
             <div key={n.label} className="w-full">
               <NavLink
                 to={n.to}
@@ -331,12 +375,209 @@ export default function AdminShell({
             </div>
           </div>
         </aside>
+        {/* Drawer móvil: mismo contenido del sidebar sobre velo (solo < lg). */}
+        <div
+          className={`fixed inset-0 z-50 flex justify-start bg-black/50 transition-opacity duration-300 ease-out lg:hidden ${
+            menuMovil ? 'opacity-100' : 'pointer-events-none opacity-0'
+          }`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMenuMovil(false);
+          }}
+          aria-hidden={!menuMovil}
+        >
+          <div
+            className={`flex h-full w-[84%] max-w-[320px] shrink-0 flex-col overflow-y-auto border-r border-[#262626] bg-[#1a1a1a] px-[10px] py-[15px] shadow-2xl transition-transform duration-300 ease-out ${
+              menuMovil ? 'translate-x-0' : '-translate-x-full'
+            }`}
+            role="dialog"
+            aria-label="Menú"
+          >
+            <div className="flex w-full items-center px-1">
+              <Link
+                to="/tienda"
+                aria-label="Inicio"
+                onClick={() => setMenuMovil(false)}
+                className="flex h-9 items-center overflow-hidden rounded px-2"
+              >
+                <img src={logoDark} alt="Shopify" className="h-[23px] w-[82px]" />
+              </Link>
+            </div>
+            <label className="mb-1 mt-3 flex h-11 w-full items-center gap-2 rounded-lg bg-[#303030] px-3 focus-within:ring-1 focus-within:ring-zinc-500">
+              <Search size={16} className="shrink-0 text-zinc-400" />
+              <input
+                value={filtroMenu}
+                onChange={(e) => setFiltroMenu(e.target.value)}
+                placeholder="Buscar"
+                aria-label="Buscar en el menú"
+                className="min-w-0 flex-1 bg-transparent text-[13px] text-zinc-100 outline-none placeholder:text-zinc-500"
+              />
+            </label>
+            {menuFiltrado.map((n) => (
+              <div key={n.label} className="w-full">
+                <NavLink
+                  to={n.to}
+                  end={n.to === '/tienda'}
+                  onClick={() => setMenuMovil(false)}
+                  className={({ isActive }) =>
+                    `flex h-11 w-full items-center gap-2 overflow-visible rounded-lg px-[10px] text-[13px] font-medium text-zinc-300 hover:bg-[#282828] hover:text-white hover:no-underline ${
+                      isActive || (n.hijos && enSeccionProductos) ? 'bg-[#303030] text-white' : ''
+                    }`
+                  }
+                >
+                  <n.Icon size={20} className="shrink-0" />
+                  <span className="leading-[22px]">{n.label}</span>
+                </NavLink>
+                {n.hijos && enSeccionProductos && (
+                  <div className="ml-4 space-y-0.5 border-l border-zinc-700/60 py-1 pl-3 text-xs text-zinc-400">
+                    {n.hijos.map((h) =>
+                      h.to ? (
+                        <Link
+                          key={h.etiqueta}
+                          to={h.to}
+                          onClick={() => setMenuMovil(false)}
+                          className={`block truncate rounded-md px-2 py-1.5 hover:text-white ${
+                            ruta === h.to ? 'bg-[#303030] text-white' : ''
+                          }`}
+                        >
+                          {h.etiqueta}
+                        </Link>
+                      ) : (
+                        <span
+                          key={h.etiqueta}
+                          title={`${h.etiqueta} (disponible próximamente)`}
+                          className="block cursor-default truncate px-2 py-1.5 hover:text-white"
+                        >
+                          {h.etiqueta}
+                        </span>
+                      ),
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+            {menuFiltrado.length === 0 && !mostrarCanal && (
+              <p className="px-2 py-3 text-xs text-zinc-500">
+                Sin resultados para “{filtroMenu.trim()}”.
+              </p>
+            )}
+            {mostrarCanal && (
+              <>
+                <p className="flex h-11 w-full items-center px-[10px] pt-2 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  Canales de ventas
+                </p>
+                <div className="flex h-11 w-full items-center gap-2 rounded-lg px-[10px] text-[13px] font-medium text-zinc-300">
+                  <StoreIconLucide size={20} className="shrink-0" />
+                  <span className="min-w-0 flex-1 leading-[22px]">Tienda online</span>
+                  <Link
+                    to="/tienda/temas"
+                    onClick={() => setMenuMovil(false)}
+                    title="Editar tema"
+                    aria-label="Editar tema"
+                    className="grid h-8 w-8 place-items-center rounded-md text-zinc-400 hover:bg-[#282828] hover:text-white"
+                  >
+                    <Palette size={16} className="shrink-0" />
+                  </Link>
+                  <a
+                    href={slugTienda ? `/t/${slugTienda}` : '/tiendas'}
+                    target={slugTienda ? '_blank' : undefined}
+                    rel="noreferrer"
+                    onClick={() => setMenuMovil(false)}
+                    title="Ver tienda"
+                    aria-label="Ver tienda"
+                    className="grid h-8 w-8 place-items-center rounded-md text-zinc-400 hover:bg-[#282828] hover:text-white"
+                  >
+                    <ExternalLink size={16} className="shrink-0" />
+                  </a>
+                </div>
+              </>
+            )}
+            <div className="mt-auto flex w-full flex-col gap-1 pt-4">
+              <div className="min-w-0 flex-1 pt-1">
+                <StoreSwitcher
+                  accessToken={accessToken}
+                  email={email}
+                  onSalir={onSalir}
+                  apertura="arriba"
+                  conCrear
+                />
+              </div>
+              <button
+                type="button"
+                onClick={onSalir}
+                className="flex h-11 w-full items-center gap-2 overflow-visible rounded-lg px-[10px] text-left text-[13px] font-medium text-zinc-300 hover:bg-[#282828] hover:text-white"
+              >
+                <LogOut size={20} className="shrink-0" />
+                <span>Salir</span>
+              </button>
+              {/* Estilo Shopify: píldora de Configuración + X para cerrar. */}
+              <div className="flex w-full items-center gap-2 pt-1">
+                <NavLink
+                  to="/tienda/configuracion"
+                  onClick={() => setMenuMovil(false)}
+                  className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-[#303030] px-4 text-[13px] font-medium text-white hover:no-underline"
+                >
+                  <Settings size={18} className="shrink-0" />
+                  <span className="truncate">Configuración</span>
+                </NavLink>
+                <button
+                  type="button"
+                  onClick={() => setMenuMovil(false)}
+                  aria-label="Cerrar menú"
+                  title="Cerrar menú"
+                  className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#303030] text-white transition-transform active:scale-95"
+                >
+                  <X className="h-5 w-5" aria-hidden />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
         {barraSecundaria}
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className={ancho === 'completo' ? 'w-full p-4' : 'mx-auto w-full max-w-[1080px] p-7'}>
+          <main className={ancho === 'completo' ? 'w-full p-4 pb-24 lg:pb-4' : 'mx-auto w-full max-w-[1080px] p-4 pb-24 sm:p-6 sm:pb-24 lg:p-7'}>
             {children}
           </main>
         </div>
+
+        {/* Dock inferior móvil (del diseño Stitch): accesos directos +
+            botón que abre el drawer. Solo < lg, con zona segura. */}
+        <nav
+          aria-label="Navegación principal"
+          className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
+        >
+          <div className="flex h-14 w-full max-w-[395px] items-center justify-around rounded-full border border-[#e1e3e5]/70 bg-white/95 px-2 shadow-[0_4px_16px_rgba(0,0,0,0.12)] backdrop-blur-md">
+            {[
+              { to: '/tienda', etiqueta: 'Inicio', Icon: Home, fin: true },
+              { to: '/tienda/pedidos', etiqueta: 'Pedidos', Icon: ShoppingBag, fin: false },
+              { to: '/tienda/productos', etiqueta: 'Productos', Icon: Tag, fin: false },
+            ].map(({ to, etiqueta, Icon, fin }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={fin}
+                aria-label={etiqueta}
+                title={etiqueta}
+                className={({ isActive }) =>
+                  `grid h-10 min-w-[52px] place-items-center rounded-full px-3.5 transition-colors ${
+                    isActive ? 'bg-[#f6f6f7] text-[#202223]' : 'text-[#6d7175] hover:text-[#202223]'
+                  }`
+                }
+              >
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </NavLink>
+            ))}
+            <button
+              type="button"
+              onClick={() => setMenuMovil(true)}
+              aria-label="Abrir menú"
+              title="Abrir menú"
+              className="grid h-10 min-w-[52px] place-items-center rounded-full px-3.5 text-[#202223] transition-transform active:scale-95"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+        </nav>
+      </div>
     </div>
   );
 }

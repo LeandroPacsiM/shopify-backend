@@ -15,7 +15,8 @@ import { letrasTienda } from './StoreSwitcher';
 
 export type AjusteActivo = 'general' | 'plan' | 'usuarios' | 'sucursales' | 'seguridad';
 
-const ENLACES: {
+/** Ítems de ajustes (reusados por la lista móvil). `to` ausente = Próximamente. */
+export const ENLACES: {
   id: string;
   etiqueta: string;
   Icon: typeof Settings;

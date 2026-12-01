@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CreditCard, Heart, LogOut, MapPin, ShoppingBag, User } from 'lucide-react';
+import { ArrowRight, Heart, LogOut, MapPin, ShoppingBag, User } from 'lucide-react';
 import type { SesionCliente } from '../../features/cliente/api';
 import { perfilCliente } from '../../features/cliente/api';
 import type { PerfilCliente } from '../../features/cliente/api';
@@ -118,16 +118,6 @@ export function SidebarAreaCliente({
             <MapPin className={iconoInactivo} aria-hidden="true" />
             <span>Direcciones de envío</span>
           </Link>
-
-          {/* TODO(mock): métodos de pago — el storefront cobra con pago
-           * simulado (modo prueba); sin tarjeta real que gestionar. */}
-          <span
-            className="flex cursor-not-allowed items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-medium text-[#7A726E]/60"
-            title="Próximamente (pago simulado en modo prueba)"
-          >
-            <CreditCard className="h-4 w-4" aria-hidden="true" />
-            <span>Métodos de pago</span>
-          </span>
 
           <Link to={`/t/${sesion.slug}/guardados`} className={itemInactivo}>
             <Heart className={iconoInactivo} aria-hidden="true" />

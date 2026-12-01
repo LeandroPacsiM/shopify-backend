@@ -249,7 +249,7 @@ export default function InventarioPage() {
   return (
     <AdminShell>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#f1f2f4] text-[13px] font-bold text-[#303030]">
             I
           </span>
@@ -272,29 +272,6 @@ export default function InventarioPage() {
               <ChevronDown size={14} className="pointer-events-none absolute inset-y-0 right-2 my-auto text-zinc-500" />
             </span>
           )}
-        </div>
-        <div className="flex items-center gap-2 text-[13px]">
-          <button
-            type="button"
-            title="Recuentos de existencias (disponible próximamente)"
-            className="rounded-lg border border-zinc-200 bg-white px-3.5 py-1.5 font-medium text-zinc-800 shadow-sm transition hover:bg-zinc-50"
-          >
-            Recuentos de existencias
-          </button>
-          <button
-            type="button"
-            title="Exportar (disponible próximamente)"
-            className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 font-medium text-zinc-800 shadow-sm transition hover:bg-zinc-50"
-          >
-            Exportar
-          </button>
-          <button
-            type="button"
-            title="Importar (disponible próximamente)"
-            className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 font-medium text-zinc-800 shadow-sm transition hover:bg-zinc-50"
-          >
-            Importar
-          </button>
         </div>
       </div>
 
@@ -354,7 +331,9 @@ export default function InventarioPage() {
             </div>
           )}
           {visibles && visibles.length > 0 && (
-            <div className="overflow-x-auto">
+          <>
+            {/* Desktop: tabla */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-zinc-200 bg-white font-medium text-zinc-600">
@@ -448,6 +427,61 @@ export default function InventarioPage() {
                 </tbody>
               </table>
             </div>
+
+            {/* Móvil: tarjetas apiladas; tocar expande el ajuste */}
+            <div className="flex flex-col gap-3 p-3 md:hidden">
+              {visibles.map((f) => {
+                const vendible = f.disponible - f.reservado;
+                const abierta = expandida === f.key;
+                return (
+                  <div
+                    key={f.key}
+                    className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setExpandida((e) => (e === f.key ? null : f.key))}
+                      aria-expanded={abierta}
+                      className="block w-full cursor-pointer bg-transparent p-0 text-left"
+                    >
+                      <span className="block truncate text-[14px] font-bold text-zinc-900">
+                        {f.productoTitulo}
+                      </span>
+                      <span className="mt-0.5 block truncate font-mono text-[11px] text-zinc-500">
+                        {f.sku} · {f.ubicacionNombre}
+                      </span>
+                      <span className="mt-2 grid grid-cols-3 gap-2 text-center">
+                        <span className="rounded-lg bg-zinc-50 px-1 py-2">
+                          <span className="block text-[10px] font-bold uppercase tracking-wide text-zinc-500">Compr.</span>
+                          <span className="block text-[15px] font-bold text-zinc-800">{f.reservado}</span>
+                        </span>
+                        <span className="rounded-lg bg-zinc-50 px-1 py-2">
+                          <span className="block text-[10px] font-bold uppercase tracking-wide text-zinc-500">Dispon.</span>
+                          <span className={`block text-[15px] font-bold ${vendible === 0 ? 'text-[#d72c0d]' : 'text-zinc-900'}`}>{vendible}</span>
+                        </span>
+                        <span className="rounded-lg bg-zinc-50 px-1 py-2">
+                          <span className="block text-[10px] font-bold uppercase tracking-wide text-zinc-500">Existen.</span>
+                          <span className="block text-[15px] font-bold text-zinc-900">{f.disponible}</span>
+                        </span>
+                      </span>
+                      <span className="mt-2 block text-[11px] font-semibold text-[#0d5926]">
+                        {abierta ? 'Ocultar ajuste' : 'Tocar para ajustar stock'}
+                      </span>
+                    </button>
+                    {abierta && (
+                      <div className="mt-3 border-t border-zinc-100 pt-3">
+                        <AjusteStock
+                          fila={f}
+                          onListo={trasMovimiento}
+                          onError={(m) => setError(m)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </>
           )}
         </section>
       )}

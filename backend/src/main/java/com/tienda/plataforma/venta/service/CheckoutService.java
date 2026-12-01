@@ -131,10 +131,13 @@ public class CheckoutService {
 				|| !factura.getCliente().getId().equals(cliente.getId())) {
 			throw new ConflictoException("dirección ajena");
 		}
-		MetodoEnvio metodo = metodos.findById(req.metodoEnvioId())
-				.orElseThrow(() -> new NoEncontradoException("método de envío"));
-		if (!metodo.getTienda().getId().equals(tienda.getId()) || !metodo.getActivo()) {
-			throw new ConflictoException("método no válido");
+		MetodoEnvio metodo = null;
+		if (req.metodoEnvioId() != null) {
+			metodo = metodos.findById(req.metodoEnvioId())
+					.orElseThrow(() -> new NoEncontradoException("método de envío"));
+			if (!metodo.getTienda().getId().equals(tienda.getId()) || !metodo.getActivo()) {
+				throw new ConflictoException("método no válido");
+			}
 		}
 
 		BigDecimal subtotal = lineas.stream()
@@ -145,9 +148,10 @@ public class CheckoutService {
 		Map<Long, BigDecimal> montosPorDescuento = Map.of();
 		BigDecimal montoDescuento = BigDecimal.ZERO;
 		List<String> codigos = codigosCombinados(req);
+		BigDecimal precioEnvio = metodo == null ? BigDecimal.ZERO : metodo.getPrecio();
 		if (!codigos.isEmpty()) {
 			var calculados = validarYCalcularTodos(tienda.getId(), codigos, lineas, subtotal,
-					metodo.getPrecio());
+					precioEnvio);
 			descuentosAplicados = calculados.descuentos();
 			montosPorDescuento = calculados.montos();
 			montoDescuento = calculados.total();
@@ -156,7 +160,9 @@ public class CheckoutService {
 		BigDecimal base = subtotal.subtract(montoDescuento);
 		BigDecimal tasaPct = tasaParaDestino(tienda.getId(), envio);
 		BigDecimal impuesto = base.multiply(tasaPct).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-		BigDecimal envioTotal = descuentosAplicados.stream()
+		// Envío opcional (decisión 2026-12-01): sin método, la compra no
+		// agrega costo de envío; el dueño coordina la entrega aparte.
+		BigDecimal envioTotal = metodo == null || descuentosAplicados.stream()
 				.anyMatch(d -> Descuento.ENVIO_GRATIS.equals(d.getTipo())) ? BigDecimal.ZERO
 				: metodo.getPrecio();
 

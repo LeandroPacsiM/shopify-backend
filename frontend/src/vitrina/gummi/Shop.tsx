@@ -113,6 +113,7 @@ export function GummiShop({
   function card(p: CardProducto) {
     return (
       <GummiCard
+        key={p.id}
         tienda={tienda}
         producto={p}
         wished={esFavorito(p.id)}
@@ -431,18 +432,6 @@ export function GummiShop({
       {/* Trust badges desktop (editor: visibles + textos) */}
       <GummiSellos tienda={tienda} visible={beneficios.visible} items={beneficios.items} />
 
-      {/* Barra flotante (móvil) */}
-      <div className="fixed bottom-20 left-1/2 z-30 -translate-x-1/2 min-[861px]:hidden">
-        <button
-          type="button"
-          onClick={openDrawer}
-          className="flex cursor-pointer items-center gap-2 rounded-full bg-[#352f2e] px-5 py-2.5 text-[#f9eeec] shadow-[0_14px_32px_-6px_rgba(43,38,37,0.25)] transition-all active:scale-95"
-        >
-          <SlidersHorizontal className="h-[18px] w-[18px]" style={{ color: acento }} aria-hidden="true" />
-          <span className="text-[12px] font-bold tracking-[0.1em]">ORDENAR</span>
-        </button>
-      </div>
-
       {/* Toast */}
       <div
         className={`pointer-events-none fixed left-4 right-4 top-24 z-50 transition-all duration-300 lg:bottom-6 lg:left-auto lg:right-6 lg:top-auto lg:w-[380px] ${
@@ -467,7 +456,7 @@ export function GummiShop({
             to={`/t/${tienda.slug}/carrito`}
             className="shrink-0 text-[12px] font-bold tracking-[0.08em] text-[#ffb4a3] no-underline"
           >
-            VER BOLSA
+            VER CARRITO
           </Link>
         </div>
       </div>

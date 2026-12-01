@@ -23,9 +23,6 @@ public class TenantRoleAuthorizationManager {
 	/** El rol staff vive en tienda_usuarios, no en el JWT global. El OWNER lo puede todo. */
 	public AuthorizationManager<RequestAuthorizationContext> staffDeTienda() {
 		return (autenticacion, contexto) -> {
-			if (escrituraTiendaBloqueada(autenticacion.get(), contexto)) {
-				return new AuthorizationDecision(false);
-			}
 			Authentication actor = autenticacion.get();
 			Long usuarioId = usuarioId(actor);
 			Tienda tienda = TenantContext.actual();
@@ -43,9 +40,6 @@ public class TenantRoleAuthorizationManager {
 	/** Acciones reservadas al STORE_OWNER, p. ej. transferir la propiedad. */
 	public AuthorizationManager<RequestAuthorizationContext> ownerDeTienda() {
 		return (autenticacion, contexto) -> {
-			if (escrituraTiendaBloqueada(autenticacion.get(), contexto)) {
-				return new AuthorizationDecision(false);
-			}
 			Authentication actor = autenticacion.get();
 			Long usuarioId = usuarioId(actor);
 			Tienda tienda = TenantContext.actual();
@@ -83,27 +77,6 @@ public class TenantRoleAuthorizationManager {
 			return null;
 		}
 		return actor.getPrincipal() instanceof Long id ? id : null;
-	}
-
-	/**
-	 * Deny-list ADR-017: la sesión limitada pre-2FA (`MFA_PENDIENTE`) solo
-	 * lee. Toda escritura bajo `/api/tienda/**` exige JWT completo.
-	 * GET/HEAD/OPTIONS pasan (lectura, catálogo, preflight CORS). Las rutas
-	 * fuera de `/api/tienda` no cambian (`/auth/tiendas`, enrolar TOTP y
-	 * refresh/logout siguen abiertos a la limitada).
-	 */
-	private boolean escrituraTiendaBloqueada(Authentication actor,
-			RequestAuthorizationContext contexto) {
-		if (!tieneAutoridad(actor, JwtService.AUTORIDAD_MFA_PENDIENTE)) {
-			return false;
-		}
-		String metodo = contexto.getRequest().getMethod();
-		if ("GET".equalsIgnoreCase(metodo) || "HEAD".equalsIgnoreCase(metodo)
-				|| "OPTIONS".equalsIgnoreCase(metodo)) {
-			return false;
-		}
-		String ruta = contexto.getRequest().getRequestURI();
-		return ruta.equals("/api/tienda") || ruta.startsWith("/api/tienda/");
 	}
 
 	private boolean esAdmin(Authentication actor) {

@@ -51,7 +51,22 @@ export default function StoreSwitcher({
   useEffect(() => {
     if (!accessToken) return;
     misTiendas(accessToken)
-      .then(setTiendas)
+      .then((lista) => {
+        setTiendas(lista);
+        // Auto-sanación: el slug guardado puede apuntar a una tienda borrada
+        // (reset de BD, cambio de cuenta). Si no está entre las vigentes,
+        // se corrige al primer activo y se recarga para que todas las
+        // páginas lo lean sano.
+        const guardado = slugActivo();
+        if (guardado && !lista.some((t) => t.slug === guardado)) {
+          const destino = lista.find((t) => t.activa)?.slug;
+          if (destino) {
+            fijarSlugActivo(destino);
+            if (slugActivo() !== guardado) window.location.reload();
+            return;
+          }
+        }
+      })
       .catch(() => setTiendas([]));
   }, [accessToken]);
 

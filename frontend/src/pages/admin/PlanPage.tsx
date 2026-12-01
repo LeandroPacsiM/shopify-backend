@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import { ChevronLeft } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthContext';
 import { slugActivo } from '../../features/equipo/api';
 import { obtenerTienda, type TiendaDetalle } from '../../features/tienda/api';
@@ -83,6 +84,13 @@ export default function PlanPage() {
       }
     >
       <div className="mx-auto w-full max-w-[760px]">
+        <Link
+          to="/tienda/configuracion"
+          className="mb-4 inline-flex items-center gap-1 text-[14px] font-semibold text-zinc-600 lg:hidden"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          Configuración
+        </Link>
         <h1 className="m-0 mb-8 text-2xl font-semibold tracking-tight text-zinc-900">Plan</h1>
 
       {msg && <p className="banner banner-ok">{msg}</p>}

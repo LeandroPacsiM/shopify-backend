@@ -13,10 +13,8 @@ import {
   crearOrden,
   formatoPrecio,
   listarDirecciones,
-  listarMetodosEnvio,
   type Checkout,
   type Direccion,
-  type MetodoEnvio,
   type PedidoConfirmado,
 } from '../../features/checkout/api';
 
@@ -29,7 +27,6 @@ export default function CheckoutPage() {
   const { sesion, guardar } = useCliente();
   const [tienda, setTienda] = useState<VitrinaTienda | null>(null);
   const [carrito, setCarrito] = useState<CarritoVitrina | null>(null);
-  const [metodos, setMetodos] = useState<MetodoEnvio[]>([]);
   const [direcciones, setDirecciones] = useState<Direccion[]>([]);
   const [paso, setPaso] = useState<Paso>('cuenta');
   const [checkout, setCheckout] = useState<Checkout | null>(null);
@@ -56,8 +53,9 @@ export default function CheckoutPage() {
   const [direccionId, setDireccionId] = useState<number | null>(null);
   const [mismaFacturacion, setMismaFacturacion] = useState(true);
   const [facturacionId, setFacturacionId] = useState<number | null>(null);
-  const [metodoId, setMetodoId] = useState<number | null>(null);
-  const [cupon, setCupon] = useState(() => {
+  // Envío retirado del flujo de compra (2026-12-01): siempre sin envío.
+  // El cupón ya no se escribe aquí; se respeta el que aplicó la bolsa.
+  const [cupon] = useState(() => {
     try {
       return localStorage.getItem(`cupon-${slug}`) ?? '';
     } catch {
@@ -78,17 +76,11 @@ export default function CheckoutPage() {
   useEffect(() => {
     let viva = true;
     setCargando(true);
-    Promise.all([
-      obtenerTiendaPublica(slug),
-      obtenerCarrito(slug),
-      listarMetodosEnvio(slug).catch(() => [] as MetodoEnvio[]),
-    ])
-      .then(([t, c, m]) => {
+    Promise.all([obtenerTiendaPublica(slug), obtenerCarrito(slug)])
+      .then(([t, c]) => {
         if (!viva) return;
         setTienda(t);
         setCarrito(c);
-        setMetodos(m);
-        if (m.length === 1) setMetodoId(m[0].id);
       })
       .catch(() => {})
       .finally(() => viva && setCargando(false));
@@ -174,10 +166,6 @@ export default function CheckoutPage() {
       setError('Elige o crea tu dirección de envío.');
       return;
     }
-    if (!metodoId) {
-      setError('Elige un método de envío.');
-      return;
-    }
     setError(null);
     setProcesando(true);
     try {
@@ -185,8 +173,10 @@ export default function CheckoutPage() {
         carritoToken: carrito.token,
         direccionEnvioId: direccionId,
         direccionFacturacionId: mismaFacturacion ? null : facturacionId,
-        metodoEnvioId: metodoId,
-        codigoDescuento: cupon.trim() || null,
+        // Envío opcional: null = sin método, sin costo (el dueño coordina).
+        // Sin envío y sin cupón en el checkout (2026-12-01).
+        metodoEnvioId: null,
+        codigoDescuento: cupon.trim() ? cupon.trim() : null,
         emailContacto: email.trim() || sesion.email,
         telefonoContacto: telefono.trim() || null,
         notasCliente: notas.trim() || null,
@@ -494,50 +484,6 @@ export default function CheckoutPage() {
                 )}
               </section>
 
-              <section className="rounded-2xl border border-[#e8e8ed] bg-white p-5 shadow-sm">
-                <h2 className="m-0 text-[15px] font-bold">Envío</h2>
-                {metodos.length === 0 ? (
-                  <p className="mt-2 text-[13px] text-[#d72c0d]">
-                    Esta tienda aún no tiene métodos de envío activos.
-                  </p>
-                ) : (
-                  <div className="mt-3 flex flex-col gap-2">
-                    {metodos.map((m) => (
-                      <label
-                        key={m.id}
-                        className={`flex cursor-pointer items-center justify-between gap-2 rounded-[10px] border p-3 text-[13px] ${
-                          metodoId === m.id ? 'border-[#303030] bg-[#f7f7f8]' : 'border-[#e8e8ed]'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="metodo"
-                            checked={metodoId === m.id}
-                            onChange={() => setMetodoId(m.id)}
-                            className="accent-[#303030]"
-                          />
-                          <span>
-                            <b>{m.nombre}</b>
-                            {m.descripcion && <span className="block text-[#6d7175]">{m.descripcion}</span>}
-                          </span>
-                        </span>
-                        <b>{formatoPrecio(m.precio)}</b>
-                      </label>
-                    ))}
-                  </div>
-                )}
-                <label className="mt-3 flex max-w-xs flex-col gap-1 text-[13px] font-semibold">
-                  Cupón <span className="font-normal text-[#9aa0a6]">(opcional)</span>
-                  <input
-                    value={cupon}
-                    onChange={(e) => setCupon(e.target.value)}
-                    maxLength={60}
-                    placeholder="Ej. BIENVENIDA10"
-                    className="rounded-[10px] border border-dashed border-[#c9cccf] bg-white px-2.5 py-1.5 font-mono text-[13px] font-normal uppercase outline-none focus:border-[#303030]"
-                  />
-                </label>
-              </section>
             </div>
 
             <aside className="h-fit rounded-md border border-[#e8e8ed] bg-white p-[18px] shadow-sm md:sticky md:top-4">

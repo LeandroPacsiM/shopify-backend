@@ -39,6 +39,13 @@ public class StorefrontChatController {
 		return chat.listarMensajes(cp.tiendaId(), chat.obtenerOCrear(cp.tiendaId(), cp.clienteId()).getId());
 	}
 
+	@GetMapping("/conversacion")
+	@Operation(summary = "Id de la conversación del cliente (para suscribirse por WS)")
+	public java.util.Map<String, Long> conversacion() {
+		ClientePrincipal cp = cliente();
+		return java.util.Map.of("id", chat.obtenerOCrear(cp.tiendaId(), cp.clienteId()).getId());
+	}
+
 	@PostMapping("/mensajes")
 	@Operation(summary = "Envía un mensaje (texto y/o imagen) del cliente")
 	public ChatMensajeResponse enviar(@RequestBody EnviarMensajeRequest req) {

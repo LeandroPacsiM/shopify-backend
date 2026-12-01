@@ -244,22 +244,13 @@ export function IndiceHome({
         </section>
       )}
 
-      {/* Boletín */}
+      {/* Boletín: solo título + texto del dueño (sin captura: no hay backend
+          de suscripción; el formulario vuelve cuando exista). */}
       {tema.boletin.visible && (
         <section className="mx-auto max-w-[1180px] px-4 py-12 sm:px-8" aria-label="Boletín">
           <div className="border border-[#e7e4da] bg-[#f7f6f1] px-6 py-8 text-center sm:px-12">
             <h2 className="text-2xl font-black uppercase tracking-[-0.04em] text-[#111110]">{tema.boletin.titulo}</h2>
             <p className="mt-2 text-sm text-[#6e6c62]">{tema.boletin.texto}</p>
-            <form className="mx-auto mt-5 flex max-w-md items-center gap-2 border-b border-[#111110] py-2" onSubmit={(e) => e.preventDefault()}>
-              <input
-                type="email"
-                placeholder="tu@correo.com"
-                className="min-w-0 flex-1 bg-transparent text-sm text-[#111110] outline-none placeholder:text-[#6e6c62]"
-              />
-              <button type="submit" className="text-sm font-bold" style={{ color: acento }}>
-                Suscribirme
-              </button>
-            </form>
           </div>
         </section>
       )}

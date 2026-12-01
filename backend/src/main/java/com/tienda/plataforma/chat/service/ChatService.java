@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,13 +29,15 @@ public class ChatService {
 	private final ChatMensajeRepository mensajes;
 	private final ClienteRepository clientes;
 	private final TiendaRepository tiendas;
+	private final SimpMessagingTemplate messaging;
 
 	public ChatService(ChatConversacionRepository conversaciones, ChatMensajeRepository mensajes,
-			ClienteRepository clientes, TiendaRepository tiendas) {
+			ClienteRepository clientes, TiendaRepository tiendas, SimpMessagingTemplate messaging) {
 		this.conversaciones = conversaciones;
 		this.mensajes = mensajes;
 		this.clientes = clientes;
 		this.tiendas = tiendas;
+		this.messaging = messaging;
 	}
 
 	@Transactional
@@ -53,6 +56,7 @@ public class ChatService {
 		ChatMensaje m = guardarMensaje(conv, "cliente", clienteId, req);
 		conv.setActualizadoEn(Instant.now());
 		conversaciones.save(conv);
+		push(tiendaId, m);
 		return toResponse(m);
 	}
 
@@ -67,6 +71,7 @@ public class ChatService {
 		ChatMensaje m = guardarMensaje(conv, "admin", adminId, req);
 		conv.setActualizadoEn(Instant.now());
 		conversaciones.save(conv);
+		push(tiendaId, m);
 		return toResponse(m);
 	}
 
@@ -170,6 +175,22 @@ public class ChatService {
 		m.setImagenDatos(datos);
 		m.setImagenMime(mime);
 		return mensajes.save(m);
+	}
+
+	private void push(Long tiendaId, ChatMensaje m) {
+		String slug = tiendas.findById(tiendaId).map(t -> t.getSlug()).orElse(String.valueOf(tiendaId));
+		java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+		payload.put("id", m.getId());
+		payload.put("autorTipo", m.getAutorTipo());
+		payload.put("autorId", m.getAutorId());
+		payload.put("texto", m.getTexto());
+		payload.put("tieneImagen", m.getImagenDatos() != null);
+		payload.put("imagenMime", m.getImagenMime());
+		payload.put("creadoEn", m.getCreadoEn().toString());
+		payload.put("conversacionId", m.getConversacionId());
+		messaging.convertAndSend("/topic/chat-cliente/" + slug, (Object) payload);
+		// Sala por conversación: el CUSTOMER recibe solo su hilo en tiempo real.
+		messaging.convertAndSend("/topic/chat/" + m.getConversacionId(), (Object) payload);
 	}
 
 	private ChatMensajeResponse toResponse(ChatMensaje m) {

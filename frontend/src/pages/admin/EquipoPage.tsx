@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
-import { Inbox, Lock, Mail, Send, ShieldCheck, UserPlus, Users } from 'lucide-react';
+import { Link, Navigate } from 'react-router-dom';
+import { ChevronLeft, Inbox, Lock, Mail, Send, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthContext';
 import { etiquetaRolTienda, slugActivo } from '../../features/equipo/api';
 import { misTiendas, type MiTienda } from '../../features/auth/api';
@@ -173,6 +173,13 @@ export default function EquipoPage() {
         />
       }
     >
+      <Link
+        to="/tienda/configuracion"
+        className="inline-flex items-center gap-1 text-[14px] font-semibold text-zinc-600 lg:hidden"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        Configuración
+      </Link>
       {/* Encabezado */}
       <div className="flex flex-col gap-1.5">
         <div className="mb-1 flex flex-wrap items-center gap-1 text-[13px] text-[#565d6d]">
@@ -531,7 +538,7 @@ export default function EquipoPage() {
                       ) : (
                         <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#565d6d]">
                           <ShieldCheck size={16} />
-                          2FA pendiente (obligatorio)
+                          2FA sin activar (opcional)
                         </span>
                       )}
                     </td>

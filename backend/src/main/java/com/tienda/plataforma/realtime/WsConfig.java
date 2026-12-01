@@ -7,7 +7,7 @@ import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBr
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
-/** STOMP en /ws (SockJS para la demo). Salas: /topic/tienda/{id}. */
+/** STOMP sobre WebSocket nativo en /ws. Auth en CONNECT; salas /topic/... */
 @Configuration
 @EnableWebSocketMessageBroker
 public class WsConfig implements WebSocketMessageBrokerConfigurer {
@@ -22,7 +22,7 @@ public class WsConfig implements WebSocketMessageBrokerConfigurer {
 
 	@Override
 	public void registerStompEndpoints(StompEndpointRegistry registry) {
-		registry.addEndpoint("/ws").addInterceptors(authInterceptor).setAllowedOriginPatterns("*").withSockJS();
+		registry.addEndpoint("/ws").setAllowedOriginPatterns("*");
 	}
 
 	@Override
@@ -32,6 +32,7 @@ public class WsConfig implements WebSocketMessageBrokerConfigurer {
 
 	@Override
 	public void configureClientInboundChannel(ChannelRegistration registration) {
-		registration.interceptors(tenantInterceptor);
+		// Primero autentica el CONNECT; después autoriza cada SUBSCRIBE por sala.
+		registration.interceptors(authInterceptor, tenantInterceptor);
 	}
 }

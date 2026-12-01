@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { Link, Navigate } from 'react-router-dom';
+import { ChevronLeft, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthContext';
 import { slugActivo } from '../../features/equipo/api';
 import { obtenerTienda } from '../../features/tienda/api';
@@ -38,6 +38,13 @@ export default function SeguridadPage() {
         />
       }
     >
+      <Link
+        to="/tienda/configuracion"
+        className="mb-3 inline-flex items-center gap-1 text-[14px] font-semibold text-zinc-600 lg:hidden"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        Configuración
+      </Link>
       <div className="page-head">
         <div>
           <h2>Verificación en dos pasos</h2>

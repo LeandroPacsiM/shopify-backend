@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import {
   Check,
   Info,
+  Landmark,
   MapPin,
+  MessageCircle,
   Package,
   Plus,
   Share2,
@@ -34,7 +36,7 @@ export default function AyudaPage() {
 
         {/* ===== Empieza en 6 pasos ===== */}
         <section className={tarjeta}>
-          <h2 className="m-0 mb-4 text-base font-semibold text-[#202223]">Empieza en 6 pasos</h2>
+          <h2 className="m-0 mb-4 text-base font-semibold text-[#202223]">Empieza en 7 pasos</h2>
           <ol className="m-0 list-none space-y-4 p-0">
             {[
               {
@@ -64,8 +66,13 @@ export default function AyudaPage() {
               },
               {
                 t: 'Comparte y vende',
-                d: 'Pasa el enlace de tu tienda a tus clientes. Cada pedido llega a Pedidos con su estado (pagado, en preparación, enviado) y descuenta el inventario automáticamente.',
+                d: 'Pasa el enlace de tu tienda a tus clientes. Cada pedido llega a Pedidos con su estado (pagado o cancelado) y descuenta el inventario automáticamente.',
                 icon: <Share2 className="h-4 w-4" />,
+              },
+              {
+                t: 'Activa tu plan para cobrar',
+                d: 'Plan → elige Mensual o Anual. Sin suscripción activa la tienda no vende (el checkout se bloquea). La tienda nueva nace en prueba: actívala cuando estés listo.',
+                icon: <Check className="h-4 w-4" />,
               },
             ].map((p, i) => (
               <li key={p.t} className="flex items-start gap-3">
@@ -108,7 +115,7 @@ export default function AyudaPage() {
               },
               {
                 t: 'Pon un precio base y revisa la vista previa',
-                d: 'Un precio para todas (ej. 89.90) y abajo la vista previa: "Se crearán 4 variantes: ZAP-38, ZAP-39, ZAP-40, ZAP-41". El SKU se genera solo con el nombre del producto.',
+                d: 'Un precio para todas (ej. 89.90) y abajo la vista previa: "Se crearán 4 variantes: Talla 38, Talla 39, Talla 40, Talla 41". Cada una lleva el valor como nombre; el código (ej. ZAP-1) solo es respaldo.',
               },
               {
                 t: 'Confirma y quedan creadas',
@@ -137,6 +144,8 @@ export default function AyudaPage() {
               ['Sucursal', 'El lugar donde guardas mercadería. Se crea en Configuración → Sucursales.'],
               ['Inventario', 'Lo que tienes de cada variante en cada sucursal. Entrada = ingresa, Salida = sale, Ajuste = corrige.'],
               ['Existencias / Comprometido / Disponible', 'Existencias = lo físico. Comprometido = apartado por pedidos sin despachar. Disponible = existencias − comprometido, lo que puedes vender.'],
+              ['Sin envío', 'El envío es opcional: si el cliente compra sin método, el pedido llega con envío S/ 0.00 y tú coordinas la entrega.'],
+              ['Plan', 'Mensual o Anual por tienda. Sin suscripción activa no hay checkout; con deuda, la tienda se congela hasta pagar.'],
               ['Portada', 'La primera foto de la galería. Se cambia arrastrando otra foto a la primera posición.'],
               ['Estado', 'Activo = a la venta. Borrador = no existe para el público. Archivado = retirado, se conserva su historial.'],
               ['Nombre de la variante', 'Cómo llamas a cada versión de tu producto (ej. Talla 38, Rojo). Es opcional: si no pones uno, el sistema genera un código (ej. ZAP-1).'],
@@ -156,6 +165,14 @@ export default function AyudaPage() {
           <h2 className="m-0 mb-4 text-base font-semibold text-[#202223]">Preguntas frecuentes</h2>
           <div className="space-y-3">
             {[
+              ['¿Por qué mi tienda no recibe pedidos?',
+               'Revisa tu Plan: con suscripción pendiente o congelada el checkout se bloquea. Activa o ponte al día y vuelve a probar.'],
+              ['¿Necesito crear métodos de envío?',
+               'No. Sin métodos, el cliente compra igual con envío S/ 0.00 y tú coordinas la entrega. Créalos solo si quieres ofrecer opciones con precio.'],
+              ['¿La verificación en dos pasos es obligatoria?',
+               'No, es opcional. Si la activas en Configuración → Seguridad, te pedirá el código al entrar; si no, entras solo con contraseña.'],
+              ['¿Cómo hablo con mis clientes o con la plataforma?',
+               'En Chat: la pestaña de clientes trae las conversaciones de tu vitrina en tiempo real; la de plataforma te conecta con nosotros.'],
               ['¿Por qué mi producto sale "Agotado"?',
                'Porque no tiene inventario registrado (o llegó a 0). Ve a Productos → Inventario y registra una Entrada con lo que tienes.'],
               ['¿Por qué no puedo eliminar un producto?',
@@ -184,6 +201,8 @@ export default function AyudaPage() {
               ['/tienda/inventario', <Package size={13} key="i" />, 'Registrar inventario'],
               ['/tienda/configuracion/sucursales', <MapPin size={13} key="i" />, 'Mis sucursales'],
               ['/tienda/pedidos', <ShoppingBag size={13} key="i" />, 'Mis pedidos'],
+              ['/tienda/plan', <Landmark size={13} key="i" />, 'Ver mi plan'],
+              ['/tienda/chat', <MessageCircle size={13} key="i" />, 'Abrir chat'],
             ].map(([to, icon, label]) => (
               <Fragment key={to as string}>
                 <Link

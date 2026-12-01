@@ -9,6 +9,7 @@ export interface SeccionAnuncio {
 
 export interface SeccionHero {
   visible: boolean;
+  etiqueta: string;
   titulo: string;
   subtitulo: string;
   textoBoton: string;
@@ -155,10 +156,10 @@ export const SECCIONES: Array<{
   {
     grupo: 'Secciones del home',
     secciones: [
-      { id: 'deal', etiqueta: 'Ofertas', ayuda: 'Grilla GOOD4ME DEAL' },
+      { id: 'deal', etiqueta: 'Ofertas', ayuda: 'Grilla de selección' },
       { id: 'novedades', etiqueta: 'Novedades', ayuda: 'Grilla NUESTROS PRODUCTOS' },
-      { id: 'editorial', etiqueta: 'Editorial', ayuda: 'Toma el control de tu salud' },
-      { id: 'galeria', etiqueta: 'Galería', ayuda: 'Grilla #GOOD4ME' },
+      { id: 'editorial', etiqueta: 'Editorial', ayuda: 'Texto + imagen' },
+      { id: 'galeria', etiqueta: 'Galería', ayuda: 'Grilla de fotos' },
       { id: 'shopAll', etiqueta: 'Todos los productos', ayuda: 'Teaser del catálogo' },
     ],
   },
@@ -169,8 +170,8 @@ export const SECCIONES: Array<{
 ];
 
 export const TEMA_POR_DEFECTO: TemaConfig = {
-  anuncio: { visible: true, texto: 'Compra directa · Pago 100% seguro' },
-  hero: { visible: true, titulo: '', subtitulo: '', textoBoton: 'Ver productos', opacidad: 35 },
+  anuncio: { visible: true, texto: 'Compra directa · Sin intermediarios' },
+  hero: { visible: true, etiqueta: '', titulo: '', subtitulo: '', textoBoton: 'Ver productos', opacidad: 35 },
   destacados: {
     visible: true,
     titulo: 'Destacados',
@@ -182,24 +183,23 @@ export const TEMA_POR_DEFECTO: TemaConfig = {
     visible: true,
     items: [
       { titulo: 'Directo', texto: 'Del catálogo de tu tienda.' },
-      { titulo: 'Despacho', texto: 'Coordinado con la tienda.' },
-      { titulo: 'Garantía', texto: 'Compra protegida.' },
-      { titulo: 'Pago seguro', texto: 'Cifrado en el checkout.' },
+      { titulo: 'Coordinado', texto: 'Trato directo con el dueño.' },
+      { titulo: 'Local', texto: 'Apoyas el comercio de tu ciudad.' },
     ],
   },
   boletin: {
     visible: true,
     titulo: 'Novedades',
-    texto: 'Déjanos tu correo y te avisamos de productos nuevos.',
+    texto: 'Muy pronto podrás suscribirte a las novedades por correo.',
   },
-  deal: { visible: true, titulo: 'GOOD4ME DEAL' },
+  deal: { visible: true, titulo: 'SELECCIÓN' },
   novedades: { visible: true, titulo: 'NUESTROS PRODUCTOS SON' },
   editorial: {
     visible: true,
-    titulo: 'TOMA EL CONTROL DE TU SALUD',
-    texto: 'Nuestra selección está pensada para cuidar tu día a día, con ingredientes locales e importados de la mejor calidad.',
+    titulo: 'NUESTRA SELECCIÓN',
+    texto: 'Lo elegido por la tienda, directo para ti.',
   },
-  galeria: { visible: true, titulo: '#GOOD4ME' },
+  galeria: { visible: true, titulo: 'GALERÍA' },
   shopAll: {
     visible: true,
     titulo: 'TODOS LOS PRODUCTOS',
@@ -256,11 +256,19 @@ export function mezclarTema(crudo: unknown): TemaConfig {
   const nosotrosCrudo = esObj(paginasCrudo.nosotros) ? paginasCrudo.nosotros : {};
   const contactoCrudo = esObj(paginasCrudo.contacto) ? paginasCrudo.contacto : {};
   const itemsCrudos = Array.isArray(beneficios.items) ? beneficios.items : [];
-  const items: ItemBeneficio[] = [0, 1, 2, 3].map((i) => {
-    const fb = d.beneficios.items[i];
-    const it = esObj(itemsCrudos[i]) ? (itemsCrudos[i] as Record<string, unknown>) : {};
-    return { titulo: texto(it.titulo, fb.titulo), texto: texto(it.texto, fb.texto) };
-  });
+  // Tolerante al largo del defecto (los beneficios de plantilla pueden
+  // cambiar): mezcla lo guardado sobre el fallback solo cuando existe.
+  const items: ItemBeneficio[] = [0, 1, 2, 3]
+    .map((i) => {
+      const it = esObj(itemsCrudos[i]) ? (itemsCrudos[i] as Record<string, unknown>) : null;
+      const fb = d.beneficios.items[i];
+      if (!it && !fb) return null;
+      return {
+        titulo: texto(it?.titulo, fb?.titulo ?? ''),
+        texto: texto(it?.texto, fb?.texto ?? ''),
+      };
+    })
+    .filter((x): x is ItemBeneficio => x !== null);
   return {
     anuncio: {
       visible: typeof anuncio.visible === 'boolean' ? anuncio.visible : d.anuncio.visible,
@@ -268,6 +276,7 @@ export function mezclarTema(crudo: unknown): TemaConfig {
     },
     hero: {
       visible: typeof hero.visible === 'boolean' ? hero.visible : d.hero.visible,
+      etiqueta: texto(hero.etiqueta, ''),
       titulo: texto(hero.titulo, ''),
       subtitulo: texto(hero.subtitulo, ''),
       textoBoton: texto(hero.textoBoton, d.hero.textoBoton),

@@ -4,10 +4,9 @@ import { useAuth } from '../../features/auth/AuthContext';
 import { slugActivo } from '../../features/equipo/api';
 import { verSuscripcion } from '../../features/facturacion/api';
 import AdminShell from '../../shared/components/AdminShell';
-import EnrolarTotp from '../../shared/components/EnrolarTotp';
 
 export default function AdminPage() {
-  const { accessToken, roles, email, mfa, restaurando, salir, refrescar } = useAuth();
+  const { accessToken, roles, email, restaurando, salir, refrescar } = useAuth();
   const nav = useNavigate();
   const [msg, setMsg] = useState<string | null>(null);
   const [pendientePago, setPendientePago] = useState(false);
@@ -42,22 +41,8 @@ export default function AdminPage() {
             Esto es lo que tu tienda necesita para despegar.
           </p>
         </div>
-        {mfa === 'pendiente' ? (
-          <span className="badge badge-trial">Tienda de prueba</span>
-        ) : (
-          <span className="badge badge-full">Tienda activa</span>
-        )}
+        <span className="badge badge-full">Tienda activa</span>
       </div>
-
-      {mfa === 'pendiente' && email && (
-        <div className="card">
-          <h3>Te falta un paso para vender</h3>
-          <p className="muted small" style={{ margin: '0 0 12px' }}>
-            Activa la verificación en dos pasos aquí mismo y tu tienda quedará lista para cobrar.
-          </p>
-          <EnrolarTotp email={email} />
-        </div>
-      )}
 
       {pendientePago && (
         <div className="card">
@@ -86,7 +71,7 @@ export default function AdminPage() {
         </div>
         <div className="stat">
           <h3>Estado de sesión</h3>
-          <p>{mfa === 'pendiente' ? 'Prueba — solo lectura' : 'Completa — acceso total'}</p>
+          <p>Completa — acceso total</p>
         </div>
       </div>
 

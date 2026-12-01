@@ -85,9 +85,9 @@ export async function loginPaso2(
 }
 
 /**
- * Entrada trial pre-2FA (ADR-017): mismo endpoint sin código ni backup.
- * Solo funciona si el usuario aún no enroló (si ya tiene 2FA, 409).
- * Devuelve JWT `mfa=pendiente`: crea tienda + lee, no escribe en admin.
+ * Paso 2 sin código: entra solo con password. Sirve para quienes no
+ * activaron 2FA (opcional) y para el admin de plataforma. El back emite
+ * sesión completa.
  */
 export async function loginPaso2Trial(email: string, password: string): Promise<TokensResponse> {
   const res = await fetch('/auth/login/totp', {

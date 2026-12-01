@@ -247,6 +247,15 @@ export default function TemasPage() {
   const [plantillaGuardada, setPlantillaGuardada] = useState<PlantillaId>('gummi');
   const [seleccion, setSeleccion] = useState<string>('hero');
   const [vista, setVista] = useState<'escritorio' | 'movil'>('escritorio');
+  // En pantallas chicas se arranca en vista móvil (el interruptor solo
+  // existe desde sm); el usuario puede cambiarla donde el interruptor vive.
+  useEffect(() => {
+    try {
+      if (window.matchMedia('(max-width: 1023.98px)').matches) setVista('movil');
+    } catch {
+      /* sin matchMedia: se queda escritorio */
+    }
+  }, []);
   const [colecciones, setColecciones] = useState<ColeccionVitrina[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -675,19 +684,19 @@ export default function TemasPage() {
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#f6f6f7] text-[#202223]">
+    <div className="flex min-h-screen flex-col bg-[#f6f6f7] text-[#202223] lg:h-screen lg:overflow-hidden">
       {/* Barra del editor (56px): volver + plantilla + estado | dispositivos | acciones */}
-      <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#e1e3e5] bg-white px-4">
-        <div className="flex min-w-0 items-center gap-2">
+      <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#e1e3e5] bg-white px-2 sm:gap-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <Link
             to="/tienda/guia"
-            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[#202223] no-underline transition-colors hover:bg-[#f6f6f7]"
+            className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-[#202223] no-underline transition-colors hover:bg-[#f6f6f7] sm:px-2.5"
           >
-            <ArrowLeft className="h-4 w-4 text-[#6d7175]" /> Volver
+            <ArrowLeft className="h-4 w-4 text-[#6d7175]" /> <span className="hidden min-[420px]:inline">Volver</span>
           </Link>
           <span className="h-4 w-px bg-[#e1e3e5]" />
           <label
-            className="flex items-center gap-2 rounded-lg border border-[#e1e3e5]/70 bg-white px-2.5 py-1 text-[13px] transition-colors hover:bg-[#fafafa]"
+            className="flex min-w-0 items-center gap-2 rounded-lg border border-[#e1e3e5]/70 bg-white px-2 py-1 text-[13px] transition-colors hover:bg-[#fafafa] sm:px-2.5"
             title="Elegir plantilla de la tienda"
           >
             <span className="grid h-4 w-5 place-items-center rounded-sm border border-[#0d5926]">
@@ -702,7 +711,7 @@ export default function TemasPage() {
                 setSeleccion(p === 'indice' ? 'portada' : 'hero');
               }}
               title={soloLectura ? 'Solo el propietario puede publicar' : 'Elegir plantilla de la tienda'}
-              className="cursor-pointer appearance-none bg-transparent pr-3 font-semibold text-[#202223] outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="max-w-[30vw] cursor-pointer appearance-none truncate bg-transparent pr-3 font-semibold text-[#202223] outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:max-w-none"
             >
               {PLANTILLAS.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -819,9 +828,9 @@ export default function TemasPage() {
       ) : cargando ? (
         <p className="p-4 text-sm text-[#6d7175]">Cargando tema.</p>
       ) : (
-        <main className="flex flex-1 flex-col overflow-hidden lg:flex-row">
+        <main className="flex min-h-0 flex-1 flex-col lg:flex-row lg:overflow-hidden">
           {/* Panel único (330px): pestañas apiladas + contenido de la pestaña */}
-          <aside className="flex w-full shrink-0 flex-col overflow-hidden border-b border-[#e1e3e5] bg-white lg:w-[330px] lg:border-b-0 lg:border-r">
+          <aside className="flex w-full shrink-0 flex-col bg-white lg:w-[330px] lg:overflow-hidden lg:border-b-0 lg:border-r lg:border-[#e1e3e5] border-b border-[#e1e3e5]">
             <div className="grid shrink-0 grid-cols-4 border-b border-[#e1e3e5] text-center">
               {TABS.map(({ id, etiqueta, Icono }) => (
                 <button
@@ -1238,7 +1247,7 @@ export default function TemasPage() {
                     key={vistaKey}
                     title="Vista previa de la tienda"
                     src={srcVista}
-                    className="block h-[calc(100vh-11.5rem)] w-full border-0"
+                    className="block h-[70vh] w-full border-0 lg:h-[calc(100vh-11.5rem)]"
                   />
                 ) : (
                   <p className="p-4 text-sm text-[#6d7175]">Preparando vista previa.</p>
@@ -1567,6 +1576,13 @@ function Inspector({
           alCambiar={(v) => cambiar((t) => (t.hero.visible = v))}
         />
         <div className="h-px bg-[#e1e3e5]/50" />
+        <Fila label="Etiqueta superior (vacío = sin etiqueta)">
+          <input
+            value={tema.hero.etiqueta}
+            onChange={(e) => cambiar((t) => (t.hero.etiqueta = e.target.value))}
+            maxLength={60}
+          />
+        </Fila>
         <Fila label="Título (vacío = nombre de la tienda)">
           <input
             value={tema.hero.titulo}

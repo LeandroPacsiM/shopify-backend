@@ -22,6 +22,9 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
 
 	List<Pedido> findByClienteId(Long clienteId);
 
+	/** Listado para el cliente: más nuevo primero (id como desempate). */
+	List<Pedido> findByClienteIdOrderByRealizadoEnDescIdDesc(Long clienteId);
+
 	Optional<Pedido> findByCheckoutSesionId(Long checkoutSesionId);
 
 	Optional<Pedido> findByNumeroPedido(String numeroPedido);

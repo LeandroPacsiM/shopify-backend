@@ -25,8 +25,8 @@ import jakarta.validation.Valid;
 
 /** Admin de tienda: etiquetas y asignación a productos propios (RF-ADMIN-01). */
 @RestController
-@RequestMapping("/api/admin/etiquetas")
-@Tag(name = "Admin etiquetas", description = "Etiquetas reutilizables y sus productos")
+@RequestMapping("/api/tienda/etiquetas")
+@Tag(name = "Tienda etiquetas", description = "Etiquetas reutilizables y sus productos")
 public class AdminEtiquetaController {
 
 	private final EtiquetaService etiquetas;

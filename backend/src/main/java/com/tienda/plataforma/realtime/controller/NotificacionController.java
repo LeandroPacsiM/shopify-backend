@@ -19,8 +19,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** Bandeja admin: lo que la campana WS avisó queda aquí (V16, RF-ADMIN-05). */
 @RestController
-@RequestMapping("/api/admin/notificaciones")
-@Tag(name = "Admin notificaciones", description = "Bandeja persistente de la tienda")
+@RequestMapping("/api/tienda/notificaciones")
+@Tag(name = "Tienda notificaciones", description = "Bandeja persistente de la tienda")
 public class NotificacionController {
 
 	private final NotificacionService notificaciones;

@@ -47,6 +47,10 @@ public class Cliente {
 	@Column(length = 30)
 	private String telefono;
 
+	/** Hash BCrypt de la contraseña (V26). Nulo en cuentas del flujo anterior. */
+	@Column(name = "password_hash", length = 255)
+	private String passwordHash;
+
 	@Column(nullable = false)
 	private Boolean aceptaMarketing = false;
 

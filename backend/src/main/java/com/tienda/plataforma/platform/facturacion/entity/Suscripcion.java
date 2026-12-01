@@ -50,6 +50,9 @@ public class Suscripcion {
 	@Column(nullable = false, length = 20)
 	private String plan = MENSUAL;
 
+	@Column(name = "plan_tier", nullable = false, length = 30)
+	private String planTier = "plus";
+
 	@Column(nullable = false, length = 20)
 	private String estado = PENDIENTE;
 

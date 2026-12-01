@@ -17,6 +17,7 @@ import com.tienda.plataforma.tenants.entity.Cliente;
 import com.tienda.plataforma.tenants.entity.Tienda;
 import com.tienda.plataforma.tenants.repository.ClienteRepository;
 import com.tienda.plataforma.tenants.repository.TiendaRepository;
+import com.tienda.plataforma.venta.dto.ActualizarLineaRequest;
 import com.tienda.plataforma.venta.dto.AgregarLineaRequest;
 import com.tienda.plataforma.venta.dto.CarritoResponse;
 import com.tienda.plataforma.venta.dto.CarritoResponse.LineaResponse;
@@ -34,15 +35,18 @@ public class CarritoService {
 	private final ProductoVarianteRepository variantes;
 	private final ClienteRepository clientes;
 	private final TiendaRepository tiendas;
+	private final com.tienda.plataforma.inventario.service.StockVendibleService stock;
 	private final SecureRandom aleatorio = new SecureRandom();
 
 	public CarritoService(CarritoRepository carritos, CarritoItemRepository items,
-			ProductoVarianteRepository variantes, ClienteRepository clientes, TiendaRepository tiendas) {
+			ProductoVarianteRepository variantes, ClienteRepository clientes, TiendaRepository tiendas,
+			com.tienda.plataforma.inventario.service.StockVendibleService stock) {
 		this.carritos = carritos;
 		this.items = items;
 		this.variantes = variantes;
 		this.clientes = clientes;
 		this.tiendas = tiendas;
+		this.stock = stock;
 	}
 
 	/** Recupera por token o crea uno nuevo (anónimo o del cliente). */
@@ -58,7 +62,11 @@ public class CarritoService {
 
 		Carrito carrito = null;
 		if (token != null) {
-			carrito = carritos.findByToken(token).orElse(null);
+			// Un token ya convertido (pedido confirmado) es historia: se ignora
+			// y se busca/crea un carrito ACTIVO (el front guarda el token nuevo).
+			carrito = carritos.findByToken(token)
+					.filter(c -> Carrito.ACTIVO.equals(c.getEstado()))
+					.orElse(null);
 		}
 		if (carrito != null) {
 			validarTenantYTitular(carrito, tienda, cliente);
@@ -110,9 +118,43 @@ public class CarritoService {
 					nueva.setCantidad(0);
 					return nueva;
 				});
-		linea.setCantidad(linea.getCantidad() + req.cantidad());
-		linea.setPrecioUnitario(variante.getPrecio());
+		/** RF-CART-01: el carrito también respeta el stock vendible —
+		 * falla temprano con el número real en vez de explotar en el checkout. */
+		int total = linea.getCantidad() + req.cantidad();
+		int vendible = stock.vendibleDeVariante(variante.getId());
+		if (total > vendible) {
+			throw new ConflictoException("stock insuficiente: quedan " + Math.max(vendible, 0));
+		}
+		linea.setCantidad(total);
+		linea.setPrecioUnitario(variante.precioVigente());
 		items.save(linea);
+		return ver(carrito.getId());
+	}
+
+	/** Cambia la cantidad de una línea (precio vigente). 404 si no es del carrito. */
+	@Transactional
+	public CarritoResponse actualizarCantidad(String slug, String token, Long clienteId, Long varianteId,
+			ActualizarLineaRequest req) {
+		Carrito carrito = carritoActivo(slug, token, clienteId);
+		CarritoItem linea = items.findByCarritoIdAndVarianteId(carrito.getId(), varianteId)
+				.orElseThrow(() -> new NoEncontradoException("linea"));
+		int vendible = stock.vendibleDeVariante(varianteId);
+		if (req.cantidad() > vendible) {
+			throw new ConflictoException("stock insuficiente: quedan " + Math.max(vendible, 0));
+		}
+		linea.setCantidad(req.cantidad());
+		linea.setPrecioUnitario(linea.getVariante().precioVigente());
+		items.save(linea);
+		return ver(carrito.getId());
+	}
+
+	/** Quita una línea del carrito. 404 si no es del carrito. */
+	@Transactional
+	public CarritoResponse quitarLinea(String slug, String token, Long clienteId, Long varianteId) {
+		Carrito carrito = carritoActivo(slug, token, clienteId);
+		CarritoItem linea = items.findByCarritoIdAndVarianteId(carrito.getId(), varianteId)
+				.orElseThrow(() -> new NoEncontradoException("linea"));
+		items.delete(linea);
 		return ver(carrito.getId());
 	}
 
@@ -120,7 +162,7 @@ public class CarritoService {
 	public CarritoResponse ver(Long carritoId) {
 		Carrito carrito = carritos.findById(carritoId)
 				.orElseThrow(() -> new NoEncontradoException("carrito"));
-		List<CarritoItem> itemsCarrito = items.findByCarritoId(carritoId);
+		List<CarritoItem> itemsCarrito = items.findByCarritoIdOrderByIdAsc(carritoId);
 		if (itemsCarrito.stream().anyMatch(l -> !l.getVariante().getProducto().getTienda().getId()
 				.equals(carrito.getTienda().getId()))) {
 			throw new NoEncontradoException("carrito");
@@ -128,10 +170,14 @@ public class CarritoService {
 		List<LineaResponse> lineas = itemsCarrito.stream()
 				.map(l -> new LineaResponse(
 						l.getVariante().getId(),
-						l.getVariante().getSku(),
+						l.getVariante().getProducto().getTituloPublicado() != null
+								? l.getVariante().getProducto().getTituloPublicado()
+								: l.getVariante().getProducto().getTitulo(),
+						l.getVariante().skuVigente(),
 						l.getCantidad(),
 						l.getPrecioUnitario(),
-						l.getPrecioUnitario().multiply(BigDecimal.valueOf(l.getCantidad()))))
+						l.getPrecioUnitario().multiply(BigDecimal.valueOf(l.getCantidad())),
+						stock.vendiblePublico(l.getVariante().getId())))
 				.toList();
 		BigDecimal subtotal = lineas.stream()
 				.map(LineaResponse::total)
@@ -139,8 +185,25 @@ public class CarritoService {
 		return new CarritoResponse(carrito.getId(), carrito.getToken(), carrito.getEstado(), lineas, subtotal);
 	}
 
-	private Carrito nuevoCarrito(Tienda tienda, Cliente cliente) {
-		Carrito carrito = new Carrito();
+	private Carrito carritoActivo(String slug, String token, Long clienteId) {
+		Tienda tienda = tiendas.findBySlug(slug)
+				.orElseThrow(() -> new NoEncontradoException("tienda"));
+		Carrito carrito = carritos.findByToken(token)
+				.orElseThrow(() -> new NoEncontradoException("carrito"));
+		Cliente cliente = clienteId == null ? null : clientes.findById(clienteId)
+				.orElseThrow(() -> new NoEncontradoException("cliente"));
+		validarTenantYTitular(carrito, tienda, cliente);
+		if (!Carrito.ACTIVO.equals(carrito.getEstado())) {
+			throw new ConflictoException("carrito no activo");
+		}
+		if (cliente != null && carrito.getCliente() == null) {
+			carrito.setCliente(cliente);
+			carritos.save(carrito);
+		}
+		return carrito;
+	}
+
+	private Carrito nuevoCarrito(Tienda tienda, Cliente cliente) {		Carrito carrito = new Carrito();
 		carrito.setTienda(tienda);
 		if (cliente != null) {
 			carrito.setCliente(cliente);

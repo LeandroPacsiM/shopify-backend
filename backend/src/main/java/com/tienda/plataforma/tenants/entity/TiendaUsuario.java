@@ -30,8 +30,7 @@ import lombok.Setter;
 public class TiendaUsuario {
 
 	public static final String STORE_OWNER = "store_owner";
-	public static final String ADMIN = "admin";
-	public static final String OPERADOR = "operador";
+	public static final String STAFF = "staff";
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,7 +44,7 @@ public class TiendaUsuario {
 	@JoinColumn(name = "usuario_id", nullable = false)
 	private Usuario usuario;
 
-	/** Solo `store_owner`/`admin`/`operador` (CHECK en BD, V21). */
+	/** Solo `store_owner`/`staff` (CHECK en BD, V28). */
 	@Column(nullable = false, length = 20)
 	private String rolTienda;
 

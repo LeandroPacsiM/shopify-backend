@@ -1,8 +1,10 @@
 # SPA staff (React + Vite) — prueba visual del backend
 
 Rutas: `/login` → `/registro` → `/email` → trial → `/tiendas/nueva` →
-`/totp` (2FA obligatorio antes de cobrar) → `/admin`. El JWT vive solo en
-memoria (`AuthContext`); el refresh va en cookie HttpOnly.
+`/totp` (2FA obligatorio antes de cobrar) → `/tienda` (+ `/tienda/equipo`:
+invitar staff y buzón; `/invitacion?token=` aterrizaje del correo). El JWT vive solo en
+memoria (`AuthContext`); el refresh va en cookie HttpOnly. Tienda activa en
+`localStorage.tiendaSlug` (se fija en Mis tiendas).
 
 ## Uso local
 

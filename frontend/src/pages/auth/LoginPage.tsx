@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { loginPaso1, loginPaso2, loginPaso2Trial } from '../../features/auth/api';
 import { useAuth } from '../../features/auth/AuthContext';
 import AuthLayout from '../../shared/components/AuthLayout';
+import { Banner, Btn, Field, TextInput } from '../../shared/components/ui';
 
 export default function LoginPage() {
   const nav = useNavigate();
@@ -13,9 +14,14 @@ export default function LoginPage() {
   const [codigo, setCodigo] = useState('');
   const [usaBackup, setUsaBackup] = useState(false);
   const [paso, setPaso] = useState<1 | 2>(1);
-  const [enrolado, setEnrolado] = useState(true);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function entrar(tokens: { accessToken: string; roles: string[] }) {
+    guardarSesion(tokens.accessToken, tokens.roles, email.trim().toLowerCase());
+    if (tokens.roles.includes('admin')) nav('/plataforma', { replace: true });
+    else nav('/tienda', { replace: true });
+  }
 
   async function onPaso1(e: FormEvent) {
     e.preventDefault();
@@ -23,7 +29,12 @@ export default function LoginPage() {
     setCargando(true);
     try {
       const ch = await loginPaso1(email, password);
-      setEnrolado(ch.totpEnrolado);
+      // 2FA opcional: solo pide código quien lo activó. El resto entra
+      // directo con password y sesión completa.
+      if (!ch.requiereTotp) {
+        entrar(await loginPaso2Trial(email, password));
+        return;
+      }
       setPaso(2);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos verificar tus datos');
@@ -40,8 +51,7 @@ export default function LoginPage() {
       const tokens = usaBackup
         ? await loginPaso2(email, password, { backupCode: codigo.trim() })
         : await loginPaso2(email, password, { codigo: codigo.trim() });
-      guardarSesion(tokens.accessToken, tokens.roles, email.trim().toLowerCase());
-      nav('/admin', { replace: true });
+      entrar(tokens);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'El código no coincide, intenta de nuevo');
     } finally {
@@ -49,43 +59,31 @@ export default function LoginPage() {
     }
   }
 
-  async function onTrial() {
-    setError(null);
-    setCargando(true);
-    try {
-      const tokens = await loginPaso2Trial(email, password);
-      guardarSesion(tokens.accessToken, tokens.roles, email.trim().toLowerCase());
-      nav('/tiendas/nueva', { replace: true });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No pudimos iniciar la prueba');
-    } finally {
-      setCargando(false);
-    }
-  }
-
   return (
     <AuthLayout
-      titulo={paso === 1 ? 'Inicia sesión' : enrolado ? 'Confirma que eres tú' : 'Empieza tu prueba'}
+      titulo={paso === 1 ? 'Inicia sesión' : 'Confirma que eres tú'}
       subtitulo={
         paso === 1
           ? 'Accede a tu panel para gestionar tu tienda'
-          : enrolado
-            ? 'Ábrelo en tu app de autenticación'
-            : 'Aún no activas la verificación en dos pasos. Entra, crea tu tienda y actívala cuando quieras.'
+          : 'Ábrelo en tu app de autenticación'
       }
       pie={
         <>
-          ¿Aún no vendes? <Link to="/registro">Crea tu cuenta gratis</Link>
-          {' · '}
-          <Link to="/password">Olvidé mi contraseña</Link>
+          ¿Aún no vendes?{' '}
+          <Link to="/registro" className="font-semibold text-brand">
+            Crea tu cuenta gratis
+          </Link>{' '}
+          ·{' '}
+          <Link to="/password" className="font-semibold text-brand">
+            Olvidé mi contraseña
+          </Link>
         </>
       }
     >
       {paso === 1 ? (
         <form onSubmit={onPaso1}>
-          <label className="field">
-            <span>Correo electrónico</span>
-            <input
+          <Field label="Correo electrónico">
+            <TextInput
               type="email"
               required
               value={email}
@@ -93,10 +91,9 @@ export default function LoginPage() {
               placeholder="tucorreo@ejemplo.com"
               autoComplete="username"
             />
-          </label>
-          <label className="field">
-            <span>Contraseña</span>
-            <input
+          </Field>
+          <Field label="Contraseña">
+            <TextInput
               type="password"
               required
               value={password}
@@ -104,16 +101,18 @@ export default function LoginPage() {
               placeholder="••••••••"
               autoComplete="current-password"
             />
-          </label>
-          <button type="submit" className="btn btn-primary" disabled={cargando}>
+          </Field>
+          <Btn type="submit" variant="primary" className="w-full" disabled={cargando}>
             {cargando ? 'Verificando…' : 'Continuar'}
-          </button>
+          </Btn>
         </form>
-      ) : enrolado ? (
+      ) : (
         <form onSubmit={onPaso2}>
-          <label className="field">
-            <span>{usaBackup ? 'Código de respaldo' : 'Código de 6 dígitos'}</span>
-            <input
+          <Field
+            label={usaBackup ? 'Código de respaldo' : 'Código de 6 dígitos'}
+            hint="Ábrelo en tu app de autenticación."
+          >
+            <TextInput
               required
               value={codigo}
               onChange={(e) => setCodigo(e.target.value)}
@@ -121,9 +120,8 @@ export default function LoginPage() {
               inputMode={usaBackup ? 'text' : 'numeric'}
               autoComplete="one-time-code"
             />
-            <span className="hint">Ábrelo en tu app de autenticación.</span>
-          </label>
-          <label className="field check">
+          </Field>
+          <label className="mb-3.5 flex flex-row items-center gap-2 text-sm font-normal">
             <input
               type="checkbox"
               checked={usaBackup}
@@ -134,50 +132,17 @@ export default function LoginPage() {
             />
             Usar un código de respaldo
           </label>
-          <div className="btn-row">
-            <button type="button" className="btn" disabled={cargando} onClick={() => setPaso(1)}>
+          <div className="flex gap-2.5">
+            <Btn type="button" className="flex-1" disabled={cargando} onClick={() => setPaso(1)}>
               Atrás
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={cargando}>
+            </Btn>
+            <Btn type="submit" variant="primary" className="flex-1" disabled={cargando}>
               {cargando ? 'Entrando…' : 'Entrar a mi tienda'}
-            </button>
+            </Btn>
           </div>
-          <button
-            type="button"
-            className="btn btn-block"
-            style={{ marginTop: 10 }}
-            disabled={cargando}
-            onClick={onTrial}
-          >
-            Seguir sin verificación (activarla después)
-          </button>
         </form>
-      ) : (
-        <div>
-          <p className="muted small" style={{ marginTop: 0 }}>
-            Entrarás en modo prueba: podrás crear tu tienda y mirarla, pero para cobrar
-            primero activa la verificación desde tu panel.
-          </p>
-          <button
-            type="button"
-            className="btn btn-primary btn-block"
-            disabled={cargando}
-            onClick={onTrial}
-          >
-            {cargando ? 'Entrando…' : 'Seguir sin verificación (activarla después)'}
-          </button>
-          <button
-            type="button"
-            className="btn btn-block"
-            style={{ marginTop: 10 }}
-            disabled={cargando}
-            onClick={() => setPaso(1)}
-          >
-            Atrás
-          </button>
-        </div>
       )}
-      {error && <p className="banner banner-error">{error}</p>}
+      {error && <Banner kind="error">{error}</Banner>}
     </AuthLayout>
   );
 }

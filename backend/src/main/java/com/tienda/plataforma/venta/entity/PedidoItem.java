@@ -52,6 +52,10 @@ public class PedidoItem {
 	@Column(nullable = false, precision = 12, scale = 2)
 	private BigDecimal precioUnitario;
 
+	/** Snapshot del costo al confirmar (V32, Nivel 2). NULL = sin costo definido. */
+	@Column(precision = 12, scale = 2)
+	private BigDecimal costoUnitario;
+
 	@Column(nullable = false, precision = 12, scale = 2)
 	private BigDecimal precioTotal;
 }

@@ -1,145 +1,189 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { LogIn, Mail, Menu, Store, Users, X } from 'lucide-react';
 
-const STATS = [
-  { n: 'Millones', d: 'de comercios en todo el mundo' },
-  { n: '170+', d: 'países representados' },
-  { n: '10%', d: 'del comercio electrónico de EE. UU.' },
-  { n: '$444B', d: 'actividad económica global' },
-];
+import Logo from '../../shared/components/Logo';
+import LandingCommunity from './LandingCommunity';
+import LandingTienda from './LandingTienda';
+import LandingCanales from './LandingCanales';
+import LandingCta from './LandingCta';
+import LandingFooter from './LandingFooter';
 
-const FEATURES = [
-  {
-    t: 'Crea tu tienda online',
-    d: 'Dale vida a tu visión con nuestro creador con arrastrar y soltar. Sin saber programar: solo tu próxima gran idea.',
-    l: 'Constructor de tiendas',
-  },
-  {
-    t: 'Diseña la marca que quieres',
-    d: 'Elige entre plantillas personalizables creadas por una comunidad de diseñadores de talla mundial.',
-    l: 'Tienda de temas',
-  },
-  {
-    t: 'Poténciala con apps',
-    d: 'Agrega funciones a tu tienda con apps creadas por desarrolladores de confianza.',
-    l: 'Tienda de apps',
-  },
-];
+export function Navbar({ variante = 'oscuro' }: { variante?: 'oscuro' | 'claro' }) {
+  const [abierto, setAbierto] = useState(false);
+  const [scrollY, setScrollY] = useState(0);
+  const claro = variante === 'claro';
 
-const SEGMENTS = ['Enterprise', 'Plus', 'Partners', 'Developers', 'Retail'];
+  // Al bajar el scroll, el navbar toma fondo sólido para que las letras
+  // se sigan viendo sobre el contenido claro.
+  useEffect(() => {
+    const alScroll = () => setScrollY(window.scrollY);
+    alScroll();
+    window.addEventListener('scroll', alScroll, { passive: true });
+    return () => window.removeEventListener('scroll', alScroll);
+  }, []);
+
+  // Oscuro (solo el landing): transparente sobre el hero, negro al bajar.
+  const claseOscuro = scrollY > 24
+    ? 'bg-[#0c0c0c] text-white'
+    : 'bg-transparent text-white';
+  // Claro (catálogo/nosotros/contacto): transparente arriba (sobre el hero
+  // aqua de /catalogo) y blanco con sombra al bajar.
+  const claseClaro = scrollY > 24
+    ? 'bg-white text-ink shadow-[0_1px_10px_rgba(0,0,0,0.08)]'
+    : 'bg-transparent text-ink';
+
+  // Dinámica del drawer como en Stitch: bloquea el scroll del body abierto.
+  useEffect(() => {
+    document.body.style.overflow = abierto ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [abierto]);
+
+  const enlaces: Array<{ to: string; etiqueta: string; Icon: typeof Store }> = [
+    { to: '/catalogo', etiqueta: 'Tiendas', Icon: Store },
+    { to: '/nosotros', etiqueta: 'Nosotros', Icon: Users },
+    { to: '/contacto', etiqueta: 'Contacto', Icon: Mail },
+  ];
+
+  return (
+    <>
+      <header
+        className={`sticky top-0 z-50 h-[72px] transition-colors duration-300 ${
+          claro ? claseClaro : claseOscuro
+        }`}
+      >
+        <div className="mx-auto flex h-[72px] w-full max-w-[1260px] items-center px-5 sm:px-8 lg:px-[90px]">
+          <Link to="/" aria-label="Inicio" className="shrink-0">
+            <Logo height={36} variante={claro ? 'oscuro' : 'claro'} />
+          </Link>
+          <div className="ml-auto flex items-center gap-4">
+            {/* Botón como en Stitch: circular 44px con icono hamburguesa */}
+            <button
+              type="button"
+              onClick={() => setAbierto(true)}
+              aria-label="Menú"
+              className={`grid h-11 w-11 place-items-center rounded-full transition-colors ${
+                claro ? 'text-ink hover:bg-[#f6f6f7]' : 'text-white hover:bg-white/10'
+              }`}
+            >
+              <Menu className="h-6 w-6" aria-hidden />
+            </button>
+          </div>
+        </div>
+      </header>
+      {/* Drawer como en Stitch: overlay con dim + panel lateral que entra
+          desde la derecha; se cierra con la X, el backdrop o un enlace. */}
+      <div
+        className={`fixed inset-0 z-[60] flex justify-end bg-[#202223]/70 backdrop-blur-sm transition-opacity duration-300 ease-out ${
+          abierto ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setAbierto(false);
+        }}
+        aria-hidden={!abierto}
+      >
+        <div
+          className={`flex h-full w-[84%] max-w-[320px] flex-col justify-between bg-white p-6 shadow-2xl transition-transform duration-300 ease-out ${
+            abierto ? 'translate-x-0' : 'translate-x-full'
+          }`}
+          role="dialog"
+          aria-label="Menú"
+        >
+          <div className="flex flex-col gap-6">
+            <div className="flex items-center justify-between">
+              <Link to="/" aria-label="Inicio" onClick={() => setAbierto(false)}>
+                <Logo height={32} variante="oscuro" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setAbierto(false)}
+                aria-label="Cerrar menú"
+                className="grid h-11 w-11 place-items-center rounded-full text-ink transition-colors hover:bg-[#f6f6f7]"
+              >
+                <X className="h-6 w-6" aria-hidden />
+              </button>
+            </div>
+            <nav className="flex flex-col gap-1 pt-2" aria-label="Secciones">
+              {enlaces.map(({ to, etiqueta, Icon }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  onClick={() => setAbierto(false)}
+                  className="flex h-11 items-center rounded-lg px-3 text-[14px] font-semibold text-ink transition-colors hover:bg-[#f6f6f7]"
+                >
+                  <Icon className="mr-3 h-5 w-5 text-[#008060]" aria-hidden />
+                  {etiqueta}
+                </Link>
+              ))}
+            </nav>
+          </div>
+          <div className="flex flex-col gap-2 pt-4">
+            <Link
+              to="/login"
+              onClick={() => setAbierto(false)}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#008060] text-[14px] font-semibold text-white no-underline shadow-sm transition-colors hover:bg-[#006e52]"
+            >
+              <LogIn className="h-4 w-4" aria-hidden />
+              Iniciar sesión
+            </Link>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
 
 export default function LandingPage() {
   return (
     <div className="landing">
-      <header className="landing-nav">
-        <span className="logo">
-          <span className="bag">S</span> shopify
-        </span>
-        <nav>
-          <span>Soluciones</span>
-          <span>Precios</span>
-          <span>Recursos</span>
-          <span>Novedades</span>
-        </nav>
-        <div className="landing-cta">
-          <Link to="/login" className="login-link">
-            Iniciar sesión
-          </Link>
-          <Link to="/registro" className="btn btn-primary" style={{ width: 'auto' }}>
-            Empezar gratis
-          </Link>
-        </div>
-      </header>
-
-      <section className="landing-hero">
-        <h1>
-          Hacer el comercio mejor
-          <br />
-          para todos
-        </h1>
-        <p>
-          Apoyamos a la próxima generación de emprendedores, a las marcas más grandes del mundo y a
-          todos los que están en medio.
-        </p>
-        <div className="btn-row" style={{ maxWidth: 420 }}>
-          <Link to="/registro" className="btn btn-primary" style={{ flex: 1, textAlign: 'center' }}>
-            Empezar gratis
-          </Link>
-          <Link to="/login" className="btn" style={{ flex: 1, textAlign: 'center' }}>
-            Iniciar sesión
-          </Link>
-        </div>
-        <p className="muted small">Empieza gratis y vende en minutos. Sin tarjeta.</p>
-      </section>
-
-      <section className="landing-stats">
-        {STATS.map((s) => (
-          <div key={s.n} className="landing-stat">
-            <strong>{s.n}</strong>
-            <span>{s.d}</span>
+      {/* El navbar va FUERA del hero-wrap: `sticky` solo funciona dentro de su
+       * contenedor y `.landing-hero-wrap > *` fuerza `position: relative`.
+       * El wrap se sube 72px para que la imagen del hero quede detrás del
+       * navbar transparente; el padding del hero lo compensa. */}
+      <Navbar />
+      <div className="landing-hero-wrap -mt-[72px]">
+        <section className="mx-auto w-full max-w-[1260px] px-5 sm:px-8 lg:px-[90px] pb-14 pt-[200px] sm:pt-[260px] lg:pt-[322px]">
+          <div className="flex max-w-[480px] flex-col gap-10">
+            <h1 className="text-[36px] font-bold leading-[42px] tracking-[-0.72px] sm:text-[44px] sm:leading-[52px] lg:text-[56px] lg:leading-[64px] lg:tracking-[-1.12px] text-white">
+              Tu tienda online,
+              <br />
+              a tu manera
+            </h1>
+            <p className="text-[22px] leading-8 tracking-[-0.44px] text-white">
+              Crea tu tienda, gestiona productos, inventario y pedidos, y vende directo a tus clientes.
+            </p>
           </div>
-        ))}
-      </section>
-
-      <section className="landing-section">
-        <p className="kicker">Crea una tienda online</p>
-        <h2>Tu tienda, a tu manera</h2>
-        <div className="landing-mock">Vista previa de tu tienda — así se verá tu escaparate</div>
-        <div className="grid-3">
-          {FEATURES.map((f) => (
-            <div key={f.t} className="stat">
-              <h3>{f.t}</h3>
-              <p className="muted">{f.d}</p>
-              <span className="fake-link">{f.l}</span>
+          <div className="mt-16 lg:mt-[154px] flex flex-wrap items-start justify-between gap-6">
+            <div className="flex flex-wrap items-center gap-4">
+              <Link
+                to="/registro"
+                className="rounded-full bg-white px-[26px] py-[14px] text-center text-[18px] font-bold tracking-[-0.18px] text-black hover:no-underline"
+              >
+                Empezar gratis
+              </Link>
+              <span className="max-w-[208px] text-sm leading-5 tracking-wide text-white">
+                Empieza gratis y vende en minutos. Sin tarjeta.
+              </span>
             </div>
-          ))}
-        </div>
-      </section>
+            <a
+              href="#tiendas-publicas"
+              className="flex items-center justify-center gap-4 rounded-full border border-white/40 bg-white/15 px-[25px] py-[14px] text-[18px] text-white hover:no-underline"
+            >
+              Ver tiendas reales
+            </a>
+          </div>
+        </section>
+      </div>
 
-      <section className="landing-section">
-        <p className="kicker">Canales de venta</p>
-        <h2>Vende a cada cliente, en todas partes</h2>
-        <p className="muted" style={{ maxWidth: 640 }}>
-          Vende online, en persona y en todo el mundo con las herramientas de marketing,
-          integraciones sociales y canales de venta que necesitas.
-        </p>
-        <Link to="/registro" className="btn btn-primary" style={{ width: 'auto', marginTop: 12 }}>
-          Empezar a vender
-        </Link>
-        <div className="landing-cards">
-          <div className="landing-mock tall">Tu tienda online</div>
-          <div className="landing-mock tall">Punto de venta</div>
-          <div className="landing-mock tall">Redes sociales</div>
-        </div>
-      </section>
+      <LandingCommunity />
 
-      <section className="landing-section">
-        <p className="kicker">Para todos los tamaños</p>
-        <h2>Hay un plan para ti</h2>
-        <div className="landing-segments">
-          {SEGMENTS.map((s) => (
-            <span key={s} className="badge badge-full" style={{ fontSize: 14, padding: '8px 16px' }}>
-              {s}
-            </span>
-          ))}
-        </div>
-      </section>
+      <LandingTienda />
+      <LandingCanales />
 
-      <section className="landing-final">
-        <h2>¿Lista tu idea? Súbela hoy.</h2>
-        <Link to="/registro" className="btn btn-primary" style={{ width: 'auto' }}>
-          Crear mi tienda gratis
-        </Link>
-      </section>
-
-      <footer className="landing-footer">
-        <span className="logo">
-          <span className="bag">S</span> shopify
-        </span>
-        <span className="muted small">Réplica con fines educativos · Hecha con React + Vite</span>
-        <Link to="/login" className="muted small">
-          Entrar al panel
-        </Link>
-      </footer>
+      <LandingCta />
+      <LandingFooter />
     </div>
   );
 }

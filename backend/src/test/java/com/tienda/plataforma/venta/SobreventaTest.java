@@ -109,11 +109,15 @@ class SobreventaTest {
 	Long checkoutA;
 	Long checkoutB;
 	Long nivelId;
+	Tienda tienda;
+	Cliente cliente;
+	Direccion direccion;
+	MetodoEnvio metodo;
 
 	@BeforeEach
 	void fixtures() {
 		String tag = UUID.randomUUID().toString().substring(0, 8);
-		Tienda tienda = nuevaTienda(tag);
+		tienda = nuevaTienda(tag);
 		slug = tienda.getSlug();
 		// V22: tienda + owner en una sola TX (el trigger dispara al commit).
 		new TransactionTemplate(txManager).executeWithoutResult(s -> {
@@ -126,7 +130,7 @@ class SobreventaTest {
 			vinculos.save(v);
 		});
 		Usuario usuario = nuevoUsuario(tag);
-		Cliente cliente = nuevoCliente(usuario, tienda);
+		cliente = nuevoCliente(usuario, tienda);
 		Suscripcion suscripcion = new Suscripcion();
 		suscripcion.setTienda(tienda);
 		suscripcion.setPlan(Suscripcion.MENSUAL);
@@ -135,8 +139,8 @@ class SobreventaTest {
 		suscripciones.save(suscripcion);
 		ProductoVariante variante = nuevoProducto(tag, tienda, "60.00");
 		nivelId = nuevoNivel(tag, tienda, variante, 1);
-		Direccion direccion = nuevaDireccion(cliente);
-		MetodoEnvio metodo = nuevoMetodo(tienda);
+		direccion = nuevaDireccion(cliente);
+		metodo = nuevoMetodo(tienda);
 
 		checkoutA = nuevoCheckout(tag + "a", tienda, cliente, variante, direccion, metodo, 1);
 		checkoutB = nuevoCheckout(tag + "b", tienda, cliente, variante, direccion, metodo, 1);
@@ -158,6 +162,20 @@ class SobreventaTest {
 		}
 		assertEquals(1, ok);
 		assertEquals(1, niveles.findById(nivelId).orElseThrow().getReservado());
+	}
+
+	@Test
+	void sinFichaDeInventarioRechazaConfirmacion() throws Exception {
+		// Defensa en profundidad: aunque el carrito la dejara pasar, el
+		// confirmar rechaza una variante nunca abastecida (sin ficha).
+		String tag = UUID.randomUUID().toString().substring(0, 8);
+		ProductoVariante variante = nuevoProducto("nf-" + tag, tienda, "20.00");
+		Long checkout = nuevoCheckout("nf" + tag, tienda, cliente, variante, direccion, metodo, 1);
+
+		mvc.perform(post("/api/checkout/{id}/confirmar", checkout)
+				.header("Authorization", "Bearer " + jwt)
+				.header("X-Tienda-Slug", slug))
+				.andExpect(status().isConflict());
 	}
 
 	private MvcResult confirmar(Long checkoutId) throws Exception {

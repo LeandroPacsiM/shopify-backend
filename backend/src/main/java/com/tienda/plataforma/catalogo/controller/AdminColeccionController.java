@@ -27,8 +27,8 @@ import jakarta.validation.Valid;
 
 /** Admin de tienda: colecciones y asignación de productos propios (RF-ADMIN-01). */
 @RestController
-@RequestMapping("/api/admin/colecciones")
-@Tag(name = "Admin colecciones", description = "Colecciones editoriales y sus productos")
+@RequestMapping("/api/tienda/colecciones")
+@Tag(name = "Tienda colecciones", description = "Colecciones editoriales y sus productos")
 public class AdminColeccionController {
 
 	private final ColeccionService colecciones;

@@ -61,7 +61,7 @@ public class TiendaPropiedadService {
 		if (!Boolean.TRUE.equals(usuario.getActivo())) {
 			throw new SolicitudInvalidaException("usuario inactivo");
 		}
-		actual.setRolTienda(TiendaUsuario.ADMIN);
+		actual.setRolTienda(TiendaUsuario.STAFF);
 		destino.setRolTienda(TiendaUsuario.STORE_OWNER);
 		vinculos.save(actual);
 		vinculos.save(destino);
@@ -69,7 +69,7 @@ public class TiendaPropiedadService {
 	}
 
 	/**
-	 * SUPER_ADMIN confirma el owner de una tienda existente sin owner
+	 * ADMIN confirma el owner de una tienda existente sin owner
 	 * (proceso de verificación fuera de banda, D5). Si ya hay owner,
 	 * 409: usar transferencia.
 	 */

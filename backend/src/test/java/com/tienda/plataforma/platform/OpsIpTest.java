@@ -20,7 +20,7 @@ import com.tienda.plataforma.auth.entity.Usuario;
 import com.tienda.plataforma.auth.repository.UsuarioRepository;
 import com.tienda.plataforma.shared.security.JwtService;
 
-/** OPS-01: con allowlist activa, una IP fuera de ella ve 404 aunque sea super_admin. */
+/** OPS-01: con allowlist activa, una IP fuera de ella ve 404 aunque sea admin. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -35,7 +35,7 @@ class OpsIpTest {
 	@Autowired
 	UsuarioRepository usuarios;
 
-	String jwtSuperAdmin;
+	String jwtAdmin;
 
 	@BeforeEach
 	void fixtures() {
@@ -46,13 +46,13 @@ class OpsIpTest {
 		root.setEmailVerificado(true);
 		root.setIntentosFallidos(0);
 		usuarios.save(root);
-		jwtSuperAdmin = jwtService.acceso(root.getId(), List.of("super_admin"));
+		jwtAdmin = jwtService.acceso(root.getId(), List.of("admin"));
 	}
 
 	@Test
 	void ipFueraDeLaListaEs404() throws Exception {
 		mvc.perform(get("/api/ops/tiendas")
-				.header("Authorization", "Bearer " + jwtSuperAdmin))
+				.header("Authorization", "Bearer " + jwtAdmin))
 				.andExpect(status().isNotFound());
 	}
 }

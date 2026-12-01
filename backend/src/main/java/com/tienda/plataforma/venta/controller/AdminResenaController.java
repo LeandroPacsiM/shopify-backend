@@ -22,8 +22,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** Admin de tienda: modera reseñas (RF-REV-01). Solo reseñas de su tienda. */
 @RestController
-@RequestMapping("/api/admin/resenas")
-@Tag(name = "Admin reseñas", description = "Moderación de reseñas de la tienda")
+@RequestMapping("/api/tienda/resenas")
+@Tag(name = "Tienda reseñas", description = "Moderación de reseñas de la tienda")
 public class AdminResenaController {
 
 	private final ResenaRepository resenas;

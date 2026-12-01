@@ -82,27 +82,42 @@ public class SecurityConfig {
 						.addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
 								new OrRequestMatcher(
 										PathPatternRequestMatcher.withDefaults().matcher("/api/checkout/**"),
-										PathPatternRequestMatcher.withDefaults().matcher("/api/admin/**")),
+										PathPatternRequestMatcher.withDefaults().matcher("/api/tienda/**")),
 								new StaticHeadersWriter(List.of(
 										new Header("Cache-Control", "no-store"),
 										new Header("X-Robots-Tag", "noindex, nofollow"))))))
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth
+						.requestMatchers("/auth/invitaciones", "/auth/invitaciones/**").authenticated()
 						.requestMatchers("/auth/tiendas").authenticated()
 						.requestMatchers("/auth/**", "/swagger-ui/**", "/v3/api-docs/**", "/api/webhooks/**").permitAll()
+						// WebSocket nativo en /ws: el handshake no lleva JWT; la
+						// autenticación ocurre en el frame STOMP CONNECT (WsAuthInterceptor).
+						.requestMatchers("/ws", "/ws/**").permitAll()
+.requestMatchers(HttpMethod.GET, "/api/tiendas").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/storefront/*/productos",
-								"/api/storefront/*/productos/**", "/api/storefront/*/colecciones",
-								"/api/storefront/*/colecciones/**", "/api/storefront/*/etiquetas").permitAll()
+								"/api/storefront/*/productos/**", "/api/storefront/*/imagenes/**",
+								"/api/storefront/*/tema/imagenes/**",
+								"/api/storefront/*/colecciones",
+								"/api/storefront/*/colecciones/**", "/api/storefront/*/etiquetas",
+								"/api/storefront/*/envios", "/api/storefront/*/tienda").permitAll()
 						.requestMatchers("/api/storefront/*/carrito", "/api/storefront/*/carrito/**").permitAll()
-						.requestMatchers("/api/ops/**").hasAuthority("ROLE_super_admin")
-						.requestMatchers("/api/admin/tienda/propietario").access(rolesTienda.ownerDeTienda())
-						.requestMatchers("/api/admin/usuarios", "/api/admin/usuarios/**",
-								"/api/admin/pasarelas", "/api/admin/pasarelas/**",
-								"/api/admin/facturacion", "/api/admin/facturacion/**")
-							.access(rolesTienda.adminDeTienda())
-						.requestMatchers("/api/admin/**").access(rolesTienda.adminOOperadorDeTienda())
+						.requestMatchers(HttpMethod.POST, "/api/storefront/*/visita").permitAll()
+						.requestMatchers("/api/ops/**").hasAuthority("ROLE_admin")
+						.requestMatchers("/api/tienda/tienda/propietario", "/api/tienda/invitaciones",
+								"/api/tienda/invitaciones/**").access(rolesTienda.ownerDeTienda())
+						.requestMatchers(org.springframework.http.HttpMethod.PATCH, "/api/tienda/tienda")
+							.access(rolesTienda.ownerDeTienda())
+						.requestMatchers(org.springframework.http.HttpMethod.PATCH, "/api/tienda/tienda/tema")
+							.access(rolesTienda.ownerDeTienda())
+						.requestMatchers("/api/tienda/usuarios", "/api/tienda/usuarios/**",
+								"/api/tienda/pasarelas", "/api/tienda/pasarelas/**",
+								"/api/tienda/envios", "/api/tienda/envios/**", "/api/tienda/facturacion", "/api/tienda/facturacion/**")
+							.access(rolesTienda.ownerDeTienda())
+						.requestMatchers("/api/tienda/**").access(rolesTienda.staffDeTienda())
 						.requestMatchers("/api/checkout/**",
-								"/api/storefront/*/cuenta", "/api/storefront/*/cuenta/**")
+								"/api/storefront/*/cuenta", "/api/storefront/*/cuenta/**",
+						"/api/storefront/*/chat", "/api/storefront/*/chat/**")
 							.access(rolesTienda.clienteDeTienda())
 						.requestMatchers("/api/storefront/**").denyAll()
 						.anyRequest().authenticated())

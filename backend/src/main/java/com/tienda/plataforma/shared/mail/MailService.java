@@ -2,7 +2,7 @@ package com.tienda.plataforma.shared.mail;
 
 import java.util.List;
 
-/** Correo por API HTTPS (RNF-SEG-04). Implementación: Resend. */
+/** Correo por API HTTPS (RNF-SEG-04). Implementación única: Brevo. */
 public interface MailService {
 
 	void enviar(String para, String asunto, String html);

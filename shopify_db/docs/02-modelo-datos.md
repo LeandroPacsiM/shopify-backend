@@ -16,7 +16,7 @@ Los diagramas muestran solamente claves primarias, claves foráneas y campos rel
 | --- | --- |
 | `tiendas` | Tenants de la plataforma (V10). |
 | `tienda_pasarelas` | Credenciales de pasarela por tienda, secretos cifrados (V10). |
-| `tienda_usuarios` | Rol staff: `store_owner` (exactamente 1 por tienda, V22) / `admin` / `operador` (V21). SUPER_ADMIN va en `usuario_roles` global. |
+| `tienda_usuarios` | Rol staff: `store_owner` (dueño absoluto, exactamente 1 por tienda, V22) / `staff` (invitado por el owner, V27). ADMIN plataforma va en `usuario_roles` global. |
 | `suscripciones` | Suscripción de la tienda al software, una por tienda (V18). |
 | `suscripcion_eventos` | Eventos de facturación procesados, dedup por referencia (V18). |
 
@@ -24,8 +24,8 @@ Los diagramas muestran solamente claves primarias, claves foráneas y campos rel
 
 | Tabla | Propósito |
 | --- | --- |
-| `usuarios` | Identidades del ámbito administrativo (STORE_OWNER/ADMIN/OPERATOR/SUPER_ADMIN): credenciales, estado y 2FA TOTP (V2). El registro staff no crea perfil comprador (RF-AUTH-09). |
-| `roles` | Solo `super_admin` global (V23 borró `cliente`/`admin`/`operador`). |
+| `usuarios` | Identidades del ámbito administrativo (STORE_OWNER/STAFF + ADMIN plataforma): credenciales, estado y 2FA TOTP (V2). El registro staff no crea perfil comprador (RF-AUTH-09). |
+| `roles` | Solo `admin` global, dueño de la plataforma (V23 borró `cliente`/`admin`/`operador`; V25 renombró `super_admin` → `admin`). |
 | `permisos` | Catálogo de permisos asociables a roles. |
 | `rol_permisos` | Asociación entre roles y permisos, única para cada pareja. |
 | `usuario_roles` | Asociación entre usuarios y roles, única para cada pareja. |
@@ -42,12 +42,12 @@ Los diagramas muestran solamente claves primarias, claves foráneas y campos rel
 | Tabla | Propósito |
 | --- | --- |
 | `proveedores` | Proveedores opcionalmente asociados a productos. |
-| `productos` | Información general y estado de publicación de los productos. |
+| `productos` | Información general y estado; título/descripción con borrador y publicado (V37). |
 | `producto_opciones` | Opciones configurables de un producto, como sus dimensiones de variación. |
 | `producto_opcion_valores` | Valores posibles de cada opción de producto. |
-| `producto_variantes` | Versiones comprables con SKU, precio, peso y estado. |
+| `producto_variantes` | Versiones comprables; valores vigentes publicados, borrador hasta Publicar (V37). |
 | `variante_opcion_valores` | Combinación de valores de opción que identifica cada variante. |
-| `producto_imagenes` | Imágenes de producto con asociación opcional a una variante. |
+| `producto_imagenes` | Galería con publicación (V36): borrador vs publicado, portada y variante por variante. |
 | `colecciones` | Agrupaciones editoriales de productos. |
 | `coleccion_productos` | Asociación ordenada entre colecciones y productos. |
 | `etiquetas` | Catálogo de etiquetas reutilizables. |
@@ -80,7 +80,8 @@ Los diagramas muestran solamente claves primarias, claves foráneas y campos rel
 | --- | --- |
 | `pedidos` | Cabecera del pedido, importes, moneda, estado, cliente obligatorio (V5) y archivado lógico (V4). |
 | `pedido_impuestos` | Snapshot de impuestos por pedido/línea: título, tasa y monto (V9). |
-| `pedido_items` | Líneas de venta con copia histórica de título, SKU, cantidad y precios. |
+| `pedido_items` | Líneas de venta con copia histórica de título, SKU, cantidad, precios y costo (V32). |
+| `visitas_diarias` | Conteo diario de visitas por tienda para conversión (V33, tracking propio). |
 | `pedido_direcciones` | Copia de las direcciones de envío o facturación del pedido. |
 | `historial_estados_pedido` | Cambios de estado del pedido con comentario y usuario opcional. |
 
@@ -441,7 +442,8 @@ erDiagram
     productos {
         BIGINT id PK
         BIGINT proveedor_id FK
-        VARCHAR titulo
+        VARCHAR titulo "(borrador)"
+        VARCHAR titulo_pub "(V37, tienda)"
         VARCHAR slug
         VARCHAR estado
     }
@@ -460,10 +462,14 @@ erDiagram
     producto_variantes {
         BIGINT id PK
         BIGINT producto_id FK
-        VARCHAR sku
-        NUMERIC precio
+        VARCHAR sku "(borrador)"
+        VARCHAR sku_pub "(V37, tienda)"
+        NUMERIC precio "(borrador)"
+        NUMERIC precio_pub "(V37, tienda)"
         NUMERIC precio_comparativo
-        BOOLEAN activo
+        BOOLEAN activo "(borrador)"
+        BOOLEAN activo_pub "(V37, tienda)"
+        VARCHAR estado "(V37: BORRADOR|PUBLICADO)"
     }
     variante_opcion_valores {
         BIGINT id PK
@@ -473,9 +479,15 @@ erDiagram
     producto_imagenes {
         BIGINT id PK
         BIGINT producto_id FK
-        BIGINT variante_id FK
+        BIGINT variante_id FK "borrador"
+        BIGINT variante_pub_id FK "publicado"
         VARCHAR url
+        BYTEA datos "(V34, NULL = URL externa)"
+        VARCHAR mime "(V34)"
         INTEGER posicion
+        INTEGER posicion_pub "(V38, publicado)"
+        VARCHAR estado "(V36: BORRADOR|PUBLICADO)"
+        BOOLEAN eliminada "(V36, tumba)"
     }
     colecciones {
         BIGINT id PK

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { leerMfa, logout as apiLogout, refreshSesion } from './api';
+import { leerMfa, logout as apiLogout, refreshSesion, sesionMuerta } from './api';
+import type { TokensResponse } from './api';
 
 interface Sesion {
   accessToken: string | null;
@@ -21,11 +22,15 @@ const Ctx = createContext<AuthCtx | null>(null);
 
 const EMAIL_KEY = 'plataforma.email';
 
+/** Restaura una sola vez por carga (StrictMode monta dos veces en dev). */
+let restauracionGlobal: Promise<{ ok: boolean; tokens?: TokensResponse }> | null = null;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [sesion, setSesion] = useState<Sesion>({ accessToken: null, roles: [], email: null, mfa: null });
   const [restaurando, setRestaurando] = useState(true);
 
   const guardarSesion = useCallback((accessToken: string, roles: string[], email: string) => {
+    restauracionGlobal = null;
     try {
       sessionStorage.setItem(EMAIL_KEY, email);
     } catch {
@@ -44,20 +49,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Al abrir: si hay email guardado, intenta restaurar por refresh (cookie).
-  // Sin cookie válida queda en login, sin rebote visible.
+  // Un solo intento por carga aunque StrictMode remonte; si la sesión murió
+  // (401/403), borra la marca para no reintentar en cada carga.
   useEffect(() => {
     let viva = true;
     (async () => {
       try {
         const email = sessionStorage.getItem(EMAIL_KEY);
-        if (email) {
-          const r = await refreshSesion();
-          if (viva) {
-            setSesion({ accessToken: r.accessToken, roles: r.roles, email, mfa: leerMfa(r.accessToken) });
-          }
+        if (!email) return;
+        if (!restauracionGlobal) {
+          restauracionGlobal = refreshSesion().then(
+            (tokens) => ({ ok: true as const, tokens }),
+            (err: unknown) => {
+              if (sesionMuerta(err)) {
+                try {
+                  sessionStorage.removeItem(EMAIL_KEY);
+                } catch {
+                  /* nada */
+                }
+              }
+              return { ok: false as const };
+            },
+          );
         }
-      } catch {
-        /* sin sesión: las páginas mandan a /login */
+        const res = await restauracionGlobal;
+        if (viva && res.ok && res.tokens) {
+          const t = res.tokens;
+          setSesion({ accessToken: t.accessToken, roles: t.roles, email, mfa: leerMfa(t.accessToken) });
+        }
       } finally {
         if (viva) setRestaurando(false);
       }
@@ -77,7 +96,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Renueva solo antes de que venza el access (75% de su vida, mín. 1 min).
+  // El nuevo token reprograma el temporizador; si falla, el 401 manda a /login.
+  useEffect(() => {
+    if (!sesion.accessToken) return;
+    let demoraMs = 45 * 60 * 1000;
+    try {
+      const payload = JSON.parse(
+        atob(sesion.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')),
+      );
+      const expiraMs = Number(payload?.exp) * 1000;
+      if (Number.isFinite(expiraMs)) {
+        demoraMs = Math.max(60 * 1000, (expiraMs - Date.now()) * 0.75);
+      }
+    } catch {
+      /* usa el defecto */
+    }
+    const t = setTimeout(() => {
+      void refrescar();
+    }, demoraMs);
+    return () => clearTimeout(t);
+  }, [sesion.accessToken, refrescar]);
+
   const salir = useCallback(async () => {
+    restauracionGlobal = null;
     try {
       await apiLogout();
     } finally {

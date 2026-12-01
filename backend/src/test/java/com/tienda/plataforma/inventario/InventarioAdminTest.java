@@ -55,7 +55,7 @@ class InventarioAdminTest {
 
 	Tienda tienda;
 	ProductoVariante variante;
-	String jwtAdmin;
+	String jwtOwner;
 	Long ubicacionId;
 
 	@BeforeEach
@@ -67,13 +67,13 @@ class InventarioAdminTest {
 		tienda.setActiva(true);
 		tiendas.save(tienda);
 
-		Usuario admin = nuevoUsuario("ia-" + tag);
+		Usuario owner = nuevoUsuario("ia-" + tag);
 		TiendaUsuario vinculo = new TiendaUsuario();
 		vinculo.setTienda(tienda);
-		vinculo.setUsuario(admin);
-		vinculo.setRolTienda(TiendaUsuario.ADMIN);
+		vinculo.setUsuario(owner);
+		vinculo.setRolTienda(TiendaUsuario.STORE_OWNER);
 		tiendaUsuarios.save(vinculo);
-		jwtAdmin = jwtService.acceso(admin.getId(), List.of("admin"));
+		jwtOwner = jwtService.acceso(owner.getId(), List.of());
 
 		Producto producto = new Producto();
 		producto.setTienda(tienda);
@@ -88,8 +88,8 @@ class InventarioAdminTest {
 		variante.setActivo(true);
 		variantes.save(variante);
 
-		String resp = mvc.perform(post("/api/admin/inventario/ubicaciones")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		String resp = mvc.perform(post("/api/tienda/inventario/ubicaciones")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"nombre\":\"Central\"}"))
@@ -100,6 +100,39 @@ class InventarioAdminTest {
 	}
 
 	@Test
+	void crearSucursalConDireccionYListadoLaExpone() throws Exception {
+		String tag = UUID.randomUUID().toString().substring(0, 8);
+		mvc.perform(post("/api/tienda/inventario/ubicaciones")
+				.header("Authorization", "Bearer " + jwtOwner)
+				.header("X-Tienda-Slug", tienda.getSlug())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"nombre\":\"Bodega " + tag + "\",\"direccion\":\"Av. Siempre Viva 742\","
+						+ "\"ciudad\":\"Lima\",\"pais\":\"PE\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.nombre").value("Bodega " + tag))
+				.andExpect(jsonPath("$.direccion").value("Av. Siempre Viva 742"))
+				.andExpect(jsonPath("$.ciudad").value("Lima"))
+				.andExpect(jsonPath("$.pais").value("PE"))
+				.andExpect(jsonPath("$.activo").value(true));
+
+		// El listado expone la dirección guardada (página Sucursales);
+		// sin orden garantizado, se busca la fila por nombre.
+		mvc.perform(get("/api/tienda/inventario/ubicaciones")
+				.header("Authorization", "Bearer " + jwtOwner)
+				.header("X-Tienda-Slug", tienda.getSlug()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(2))
+				.andExpect(jsonPath("$[?(@.nombre == 'Bodega " + tag + "')].direccion")
+						.value(org.hamcrest.Matchers.hasItem("Av. Siempre Viva 742")))
+				.andExpect(jsonPath("$[?(@.nombre == 'Bodega " + tag + "')].ciudad")
+						.value(org.hamcrest.Matchers.hasItem("Lima")))
+				.andExpect(jsonPath("$[?(@.nombre == 'Bodega " + tag + "')].pais")
+						.value(org.hamcrest.Matchers.hasItem("PE")))
+				.andExpect(jsonPath("$[?(@.nombre == 'Bodega " + tag + "')].activo")
+						.value(org.hamcrest.Matchers.hasItem(true)));
+	}
+
+	@Test
 	void entradaCreaNivelSalidaYAjusteMuevenConTope() throws Exception {
 		mover("entrada", 10);
 		nivel(10, 0);
@@ -107,8 +140,8 @@ class InventarioAdminTest {
 		mover("salida", 6);
 		nivel(4, 0);
 
-		mvc.perform(post("/api/admin/inventario/movimientos")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/inventario/movimientos")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(cuerpo("salida", 5)))
@@ -117,8 +150,8 @@ class InventarioAdminTest {
 		mover("ajuste", -2);
 		nivel(2, 0);
 
-		mvc.perform(post("/api/admin/inventario/movimientos")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/inventario/movimientos")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(cuerpo("ajuste", -3)))
@@ -127,8 +160,8 @@ class InventarioAdminTest {
 
 	@Test
 	void reservaPorApiSeRechazaYCruzarTiendasNoExiste() throws Exception {
-		mvc.perform(post("/api/admin/inventario/movimientos")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/inventario/movimientos")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(cuerpo("reserva", 1)))
@@ -140,8 +173,8 @@ class InventarioAdminTest {
 		otra.setSlug("io-" + tag);
 		otra.setActiva(true);
 		tiendas.save(otra);
-		mvc.perform(post("/api/admin/inventario/movimientos")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/inventario/movimientos")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", otra.getSlug()))
 				.andExpect(status().isForbidden());
 
@@ -157,8 +190,8 @@ class InventarioAdminTest {
 		varianteB.setPrecio(new BigDecimal("5.00"));
 		varianteB.setActivo(true);
 		variantes.save(varianteB);
-		mvc.perform(post("/api/admin/inventario/movimientos")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/inventario/movimientos")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"varianteId\":" + varianteB.getId() + ",\"ubicacionId\":" + ubicacionId
@@ -166,9 +199,62 @@ class InventarioAdminTest {
 				.andExpect(status().isNotFound());
 	}
 
+	@Test
+	void crearArticuloSinSeguimientoYDuplicadoOAjenoSeRechaza() throws Exception {
+		String tag2 = UUID.randomUUID().toString().substring(0, 8);
+
+		// Ficha sin seguimiento: la variante queda vendible sin tope (estilo Shopify).
+		mvc.perform(post("/api/tienda/inventario/articulos")
+				.header("Authorization", "Bearer " + jwtOwner)
+				.header("X-Tienda-Slug", tienda.getSlug())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"varianteId\":" + variante.getId() + ",\"controlaStock\":false}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.varianteId").value(variante.getId()))
+				.andExpect(jsonPath("$.controlaStock").value(false))
+				.andExpect(jsonPath("$.requiereEnvio").value(true));
+
+		// Duplicada: la variante ya tiene ficha.
+		mvc.perform(post("/api/tienda/inventario/articulos")
+				.header("Authorization", "Bearer " + jwtOwner)
+				.header("X-Tienda-Slug", tienda.getSlug())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"varianteId\":" + variante.getId() + ",\"controlaStock\":true}"))
+				.andExpect(status().isConflict());
+
+		// Variante de otra tienda: 404 (titularidad).
+		Producto productoB = new Producto();
+		productoB.setTienda(otraTienda(tag2));
+		productoB.setTitulo("B " + tag2);
+		productoB.setSlug("ivb2-" + tag2);
+		productoB.setEstado(Producto.ACTIVO);
+		productos.save(productoB);
+		ProductoVariante varianteB = new ProductoVariante();
+		varianteB.setProducto(productoB);
+		varianteB.setSku("IVB2-" + tag2);
+		varianteB.setPrecio(new BigDecimal("5.00"));
+		varianteB.setActivo(true);
+		variantes.save(varianteB);
+
+		mvc.perform(post("/api/tienda/inventario/articulos")
+				.header("Authorization", "Bearer " + jwtOwner)
+				.header("X-Tienda-Slug", tienda.getSlug())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"varianteId\":" + varianteB.getId() + ",\"controlaStock\":true}"))
+				.andExpect(status().isNotFound());
+	}
+
+	private Tienda otraTienda(String tag) {
+		Tienda otra = new Tienda();
+		otra.setNombre("IO-" + tag);
+		otra.setSlug("io-" + tag);
+		otra.setActiva(true);
+		return tiendas.save(otra);
+	}
+
 	private void mover(String tipo, int cantidad) throws Exception {
-		mvc.perform(post("/api/admin/inventario/movimientos")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/inventario/movimientos")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(cuerpo(tipo, cantidad)))
@@ -177,9 +263,9 @@ class InventarioAdminTest {
 	}
 
 	private void nivel(int disponible, int reservado) throws Exception {
-		mvc.perform(get("/api/admin/inventario/niveles")
+		mvc.perform(get("/api/tienda/inventario/niveles")
 				.param("varianteId", variante.getId().toString())
-				.header("Authorization", "Bearer " + jwtAdmin)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].disponible").value(disponible))

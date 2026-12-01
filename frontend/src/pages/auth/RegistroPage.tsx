@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { registroAdministrativo } from '../../features/auth/api';
 import AuthLayout from '../../shared/components/AuthLayout';
+import { Banner, Btn, Field, TextInput } from '../../shared/components/ui';
 
 export default function RegistroPage() {
   const nav = useNavigate();
@@ -38,59 +39,62 @@ export default function RegistroPage() {
       subtitulo="Gratis por 3 días. Sin tarjeta, cancela cuando quieras."
       pie={
         <>
-          ¿Ya vendes con nosotros? <Link to="/login">Inicia sesión</Link>
+          ¿Ya vendes con nosotros?{' '}
+          <Link to="/login" className="font-semibold text-brand">
+            Inicia sesión
+          </Link>
         </>
       }
     >
       <form onSubmit={onSubmit}>
-          <div className="btn-row">
-            <label className="field" style={{ flex: 1 }}>
-              <span>Nombre</span>
-              <input
+        <div className="flex gap-2.5">
+          <div className="flex-1">
+            <Field label="Nombre">
+              <TextInput
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
                 placeholder="Ana"
                 autoComplete="given-name"
               />
-            </label>
-            <label className="field" style={{ flex: 1 }}>
-              <span>Apellido</span>
-              <input
+            </Field>
+          </div>
+          <div className="flex-1">
+            <Field label="Apellido">
+              <TextInput
                 value={apellido}
                 onChange={(e) => setApellido(e.target.value)}
                 placeholder="Pérez"
                 autoComplete="family-name"
               />
-            </label>
+            </Field>
           </div>
-          <label className="field">
-            <span>Correo electrónico</span>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="tucorreo@ejemplo.com"
-              autoComplete="email"
-            />
-          </label>
-          <label className="field">
-            <span>Contraseña</span>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Mínimo 8 caracteres"
-              autoComplete="new-password"
-            />
-          </label>
-          <button type="submit" className="btn btn-primary" disabled={cargando}>
-            {cargando ? 'Creando…' : 'Crear cuenta gratis'}
-          </button>
-        </form>
-      {error && <p className="banner banner-error">{error}</p>}
+        </div>
+        <Field label="Correo electrónico">
+          <TextInput
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="tucorreo@ejemplo.com"
+            autoComplete="email"
+          />
+        </Field>
+        <Field label="Contraseña">
+          <TextInput
+            type="password"
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Mínimo 8 caracteres"
+            autoComplete="new-password"
+          />
+        </Field>
+        <Btn type="submit" variant="primary" className="w-full" disabled={cargando}>
+          {cargando ? 'Creando…' : 'Crear cuenta gratis'}
+        </Btn>
+      </form>
+      {error && <Banner kind="error">{error}</Banner>}
     </AuthLayout>
   );
 }

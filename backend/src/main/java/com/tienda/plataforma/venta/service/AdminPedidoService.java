@@ -77,13 +77,15 @@ public class AdminPedidoService {
 		var paginaPedidos = estado == null
 				? pedidos.findByTiendaId(tiendaId, paginacion)
 				: pedidos.findByTiendaIdAndEstado(tiendaId, estado, paginacion);
-		return paginaPedidos.map(p -> new PedidoResponse(p.getId(), p.getNumeroPedido(), p.getEstado(), p.getTotal()));
+		return paginaPedidos.map(p -> new PedidoResponse(p.getId(), p.getNumeroPedido(), p.getEstado(),
+				p.getTotal(), p.getRealizadoEn(), p.getEmailContacto(), p.getTelefonoContacto(),
+				p.getNotasCliente()));
 	}
 
 	/**
 	 * Cancela un pedido pendiente sin cobro. Un pedido pagado con saldo
 	 * cobrado neto o reembolso en curso se rechaza: primero se reembolsa por
-	 * `/api/admin/pagos/{id}/reembolsos` y el webhook lo lleva a `reembolsado`.
+	 * `/api/tienda/pagos/{id}/reembolsos` y el webhook lo lleva a `reembolsado`.
 	 * Sin despacho previo (Shopify: no cancela parcial/enviado).
 	 */
 	@Transactional

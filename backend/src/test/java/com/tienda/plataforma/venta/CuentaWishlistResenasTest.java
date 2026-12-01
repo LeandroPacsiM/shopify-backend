@@ -62,7 +62,7 @@ class CuentaWishlistResenasTest {
 	Producto producto;
 	Cliente cliente;
 	String jwtCliente;
-	String jwtAdmin;
+	String jwtOwner;
 
 	@BeforeEach
 	void fixtures() {
@@ -81,13 +81,13 @@ class CuentaWishlistResenasTest {
 		clientes.save(cliente);
 		jwtCliente = jwtService.accesoCliente(cliente.getId(), tienda.getId());
 
-		Usuario admin = nuevoUsuario("wa-" + tag);
+		Usuario owner = nuevoUsuario("wa-" + tag);
 		TiendaUsuario vinculo = new TiendaUsuario();
 		vinculo.setTienda(tienda);
-		vinculo.setUsuario(admin);
-		vinculo.setRolTienda(TiendaUsuario.ADMIN);
+		vinculo.setUsuario(owner);
+		vinculo.setRolTienda(TiendaUsuario.STORE_OWNER);
 		tiendaUsuarios.save(vinculo);
-		jwtAdmin = jwtService.acceso(admin.getId(), List.of("admin"));
+		jwtOwner = jwtService.acceso(owner.getId(), List.of());
 
 		producto = new Producto();
 		producto.setTienda(tienda);
@@ -179,8 +179,8 @@ class CuentaWishlistResenasTest {
 
 		Long id = resenas.findByProductoIdAndClienteId(producto.getId(), cliente.getId())
 				.orElseThrow().getId();
-		mvc.perform(patch("/api/admin/resenas/{id}/aprobar", id)
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(patch("/api/tienda/resenas/{id}/aprobar", id)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.aprobada").value(true));
@@ -191,7 +191,7 @@ class CuentaWishlistResenasTest {
 	}
 
 	@Test
-	void adminNoModeraResenaDeOtraTienda() throws Exception {
+	void ownerNoModeraResenaDeOtraTienda() throws Exception {
 		String tag = UUID.randomUUID().toString().substring(0, 8);
 		Tienda otra = new Tienda();
 		otra.setNombre("WR-" + tag);
@@ -216,8 +216,8 @@ class CuentaWishlistResenasTest {
 		ajena.setCalificacion(4);
 		resenas.save(ajena);
 
-		mvc.perform(patch("/api/admin/resenas/{id}/aprobar", ajena.getId())
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(patch("/api/tienda/resenas/{id}/aprobar", ajena.getId())
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isNotFound());
 	}

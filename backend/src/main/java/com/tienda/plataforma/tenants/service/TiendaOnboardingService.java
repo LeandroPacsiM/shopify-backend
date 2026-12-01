@@ -82,7 +82,8 @@ public class TiendaOnboardingService {
 	public java.util.List<MiTiendaResponse> misTiendas(Long usuarioId) {
 		return vinculos.findByUsuarioId(usuarioId).stream()
 				.map(v -> new MiTiendaResponse(v.getTienda().getId(), v.getTienda().getNombre(),
-						v.getTienda().getSlug(), v.getTienda().getActiva(), v.getRolTienda()))
+						v.getTienda().getSlug(), v.getTienda().getActiva(), v.getRolTienda(),
+						v.getTienda().getColorPrincipal()))
 				.toList();
 	}
 }

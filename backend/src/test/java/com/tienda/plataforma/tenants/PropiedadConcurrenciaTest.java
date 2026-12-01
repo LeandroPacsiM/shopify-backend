@@ -50,8 +50,8 @@ class PropiedadConcurrenciaTest {
 
 	Tienda tienda;
 	Usuario owner;
-	Usuario admin;
-	Usuario operador;
+	Usuario staff;
+	Usuario staff2;
 
 	@BeforeEach
 	void fixtures() {
@@ -64,8 +64,8 @@ class PropiedadConcurrenciaTest {
 			tienda.setActiva(true);
 			tiendas.save(tienda);
 			owner = vincular("owco-" + tag, TiendaUsuario.STORE_OWNER);
-			admin = vincular("owca-" + tag, TiendaUsuario.ADMIN);
-			operador = vincular("owcb-" + tag, TiendaUsuario.OPERADOR);
+			staff = vincular("owcb-" + tag, TiendaUsuario.STAFF);
+			staff2 = vincular("owcc-" + tag, TiendaUsuario.STAFF);
 		});
 	}
 
@@ -77,7 +77,7 @@ class PropiedadConcurrenciaTest {
 			listos.countDown();
 			largada.await(10, TimeUnit.SECONDS);
 			try {
-				propiedad.transferir(tienda.getId(), owner.getId(), admin.getId());
+				propiedad.transferir(tienda.getId(), owner.getId(), staff.getId());
 				return "ok";
 			} catch (RuntimeException e) {
 				return e.getClass().getSimpleName();
@@ -87,7 +87,7 @@ class PropiedadConcurrenciaTest {
 			listos.countDown();
 			largada.await(10, TimeUnit.SECONDS);
 			try {
-				propiedad.transferir(tienda.getId(), owner.getId(), operador.getId());
+				propiedad.transferir(tienda.getId(), owner.getId(), staff2.getId());
 				return "ok";
 			} catch (RuntimeException e) {
 				return e.getClass().getSimpleName();

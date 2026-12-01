@@ -51,7 +51,7 @@ class TiendaCongeladaTest {
 	SuscripcionRepository suscripciones;
 
 	Tienda tienda;
-	String jwtAdmin;
+	String jwtOwner;
 	String jwtCliente;
 
 	@BeforeEach
@@ -63,13 +63,13 @@ class TiendaCongeladaTest {
 		tienda.setActiva(true);
 		tiendas.save(tienda);
 
-		Usuario admin = nuevoUsuario("fza-" + tag);
+		Usuario owner = nuevoUsuario("fza-" + tag);
 		TiendaUsuario v = new TiendaUsuario();
 		v.setTienda(tienda);
-		v.setUsuario(admin);
-		v.setRolTienda(TiendaUsuario.ADMIN);
+		v.setUsuario(owner);
+		v.setRolTienda(TiendaUsuario.STORE_OWNER);
 		tiendaUsuarios.save(v);
-		jwtAdmin = jwtService.acceso(admin.getId(), List.of("admin"));
+		jwtOwner = jwtService.acceso(owner.getId(), List.of());
 
 		Usuario comprador = nuevoUsuario("fzc-" + tag);
 		Cliente c = new Cliente();
@@ -96,8 +96,8 @@ class TiendaCongeladaTest {
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
 
-		mvc.perform(get("/api/admin/pedidos")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(get("/api/tienda/pedidos")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
 
@@ -106,16 +106,16 @@ class TiendaCongeladaTest {
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
 
-		mvc.perform(get("/api/admin/facturacion")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(get("/api/tienda/facturacion")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk());
 
 		tienda.setActiva(true);
 		tiendas.save(tienda);
 
-		mvc.perform(get("/api/admin/pedidos")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(get("/api/tienda/pedidos")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk());
 	}

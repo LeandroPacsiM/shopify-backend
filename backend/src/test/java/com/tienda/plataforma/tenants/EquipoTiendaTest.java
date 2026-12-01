@@ -28,7 +28,7 @@ import com.tienda.plataforma.tenants.entity.TiendaUsuario;
 import com.tienda.plataforma.tenants.repository.TiendaRepository;
 import com.tienda.plataforma.tenants.repository.TiendaUsuarioRepository;
 
-/** RF-ADMIN-04: equipo solo para admin; la tienda conserva un admin. */
+/** RF-ADMIN-04: solo el owner gestiona el equipo (invita como staff). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -47,10 +47,10 @@ class EquipoTiendaTest {
 	TiendaUsuarioRepository vinculos;
 
 	Tienda tienda;
-	Usuario admin;
+	Usuario owner;
 	Usuario futuro;
-	String jwtAdmin;
-	String jwtOperador;
+	String jwtOwner;
+	String jwtStaff;
 
 	@BeforeEach
 	void fixtures() {
@@ -61,84 +61,80 @@ class EquipoTiendaTest {
 		tienda.setActiva(true);
 		tiendas.save(tienda);
 
-		admin = nuevoUsuario("ea-" + tag);
-		vincular(admin, TiendaUsuario.ADMIN);
-		jwtAdmin = jwtService.acceso(admin.getId(), List.of("admin"));
+		owner = nuevoUsuario("eow-" + tag);
+		vincular(owner, TiendaUsuario.STORE_OWNER);
+		jwtOwner = jwtService.acceso(owner.getId(), List.of());
 
-		Usuario operador = nuevoUsuario("eo-" + tag);
-		vincular(operador, TiendaUsuario.OPERADOR);
-		jwtOperador = jwtService.acceso(operador.getId(), List.of("operador"));
+		Usuario staff = nuevoUsuario("eo-" + tag);
+		vincular(staff, TiendaUsuario.STAFF);
+		jwtStaff = jwtService.acceso(staff.getId(), List.of());
 
 		futuro = nuevoUsuario("ef-" + tag);
 	}
 
 	@Test
-	void adminAgregaCambiaYRevoca() throws Exception {
-		String base = "/api/admin/usuarios";
+	void ownerAgregaCambiaYRevoca() throws Exception {
+		String base = "/api/tienda/usuarios";
 		mvc.perform(post(base)
-				.header("Authorization", "Bearer " + jwtAdmin)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"email\":\"" + futuro.getEmail() + "\",\"rol\":\"operador\"}"))
+				.content("{\"email\":\"" + futuro.getEmail() + "\",\"rol\":\"staff\"}"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.rol").value("operador"));
+				.andExpect(jsonPath("$.rol").value("staff"));
 		mvc.perform(post(base)
-				.header("Authorization", "Bearer " + jwtAdmin)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"email\":\"" + futuro.getEmail() + "\",\"rol\":\"operador\"}"))
+				.content("{\"email\":\"" + futuro.getEmail() + "\",\"rol\":\"staff\"}"))
 				.andExpect(status().isConflict());
 
+		// Solo staff disponible: pedir otro rol es 409.
 		mvc.perform(patch(base + "/{id}/rol", futuro.getId())
-				.header("Authorization", "Bearer " + jwtAdmin)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"rol\":\"admin\"}"))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.rol").value("admin"));
+				.andExpect(status().isConflict());
 
 		mvc.perform(get(base)
-				.header("Authorization", "Bearer " + jwtAdmin)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(3));
 
 		mvc.perform(delete(base + "/{id}", futuro.getId())
-				.header("Authorization", "Bearer " + jwtAdmin)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isNoContent());
 		mvc.perform(delete(base + "/{id}", futuro.getId())
-				.header("Authorization", "Bearer " + jwtAdmin)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isNotFound());
 	}
 
 	@Test
-	void ultimoAdminNoSeDegradaNiSeRevoca() throws Exception {
-		String base = "/api/admin/usuarios";
-		mvc.perform(patch(base + "/{id}/rol", admin.getId())
-				.header("Authorization", "Bearer " + jwtAdmin)
-				.header("X-Tienda-Slug", tienda.getSlug())
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"rol\":\"operador\"}"))
-				.andExpect(status().isConflict());
-		mvc.perform(delete(base + "/{id}", admin.getId())
-				.header("Authorization", "Bearer " + jwtAdmin)
-				.header("X-Tienda-Slug", tienda.getSlug()))
-				.andExpect(status().isConflict());
-	}
-
-	@Test
-	void operadorNoEntra() throws Exception {
-		mvc.perform(get("/api/admin/usuarios")
-				.header("Authorization", "Bearer " + jwtOperador)
+	void staffNoGestionaEquipo() throws Exception {
+		String base = "/api/tienda/usuarios";
+		mvc.perform(get(base)
+				.header("Authorization", "Bearer " + jwtStaff)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
-		mvc.perform(post("/api/admin/usuarios")
-				.header("Authorization", "Bearer " + jwtOperador)
+		mvc.perform(post(base)
+				.header("Authorization", "Bearer " + jwtStaff)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"email\":\"" + futuro.getEmail() + "\",\"rol\":\"operador\"}"))
+				.content("{\"email\":\"" + futuro.getEmail() + "\",\"rol\":\"staff\"}"))
+				.andExpect(status().isForbidden());
+		mvc.perform(patch(base + "/{id}/rol", owner.getId())
+				.header("Authorization", "Bearer " + jwtStaff)
+				.header("X-Tienda-Slug", tienda.getSlug())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"rol\":\"staff\"}"))
+				.andExpect(status().isForbidden());
+		mvc.perform(delete(base + "/{id}", owner.getId())
+				.header("Authorization", "Bearer " + jwtStaff)
+				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isForbidden());
 	}
 

@@ -4,7 +4,6 @@ import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
@@ -12,12 +11,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.tienda.plataforma.auth.dto.ClienteTokensResponse;
-import com.tienda.plataforma.auth.dto.SolicitarCodigoRequest;
-import com.tienda.plataforma.auth.dto.VerificarCodigoRequest;
+import com.tienda.plataforma.auth.dto.LoginClienteRequest;
+import com.tienda.plataforma.auth.dto.RegistroClienteRequest;
 import com.tienda.plataforma.auth.service.ClienteAuthService;
 import com.tienda.plataforma.auth.service.ClienteAuthService.SesionClienteEmitida;
 
@@ -27,13 +25,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 /**
- * RF-AUTH-10 (objetivo B, ADR-016): passwordless CUSTOMER. Inerte (404) con
- * `auth.customer.enabled=false`. Cookie propia `refresh_customer` para no
- * cruzarse con la de staff.
+ * RF-AUTH-10 (Fase 3): CUSTOMER con registro normal (nombre/correo/
+ * contrasena). Inerte (404) con `auth.customer.enabled=false`. Cookie
+ * propia `refresh_customer` para no cruzarse con la de staff.
  */
 @RestController
 @RequestMapping("/auth/cliente")
-@Tag(name = "Auth CUSTOMER", description = "Passwordless por código de email (RF-AUTH-10, ADR-016)")
+@Tag(name = "Auth CUSTOMER", description = "Registro y login con contrasena (RF-AUTH-10, Fase 3)")
 public class ClienteAuthController {
 
 	private final ClienteAuthService authService;
@@ -45,22 +43,23 @@ public class ClienteAuthController {
 		this.cookieSecure = cookieSecure;
 	}
 
-	@PostMapping("/solicitar")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	@Operation(summary = "Emite código de 6 dígitos (respuesta genérica, con rate limit)")
-	public void solicitar(@Valid @RequestBody SolicitarCodigoRequest req,
+	@PostMapping("/registro")
+	@Operation(summary = "Crea la cuenta en el storefront y emite JWT + refresh")
+	public ResponseEntity<ClienteTokensResponse> registro(@Valid @RequestBody RegistroClienteRequest req,
 			HttpServletRequest request,
-			@RequestHeader(value = "X-Forwarded-For", required = false) String xff) {
-		authService.solicitar(req.tiendaSlug(), req.email(), ipDe(request, xff));
-	}
-
-	@PostMapping("/verificar")
-	@Operation(summary = "Verifica el código; crea el perfil si no existe y emite JWT + refresh")
-	public ResponseEntity<ClienteTokensResponse> verificar(
-			@Valid @RequestBody VerificarCodigoRequest req, HttpServletRequest request,
 			@RequestHeader(value = "X-Forwarded-For", required = false) String xff,
 			@RequestHeader(value = "User-Agent", required = false) String agente) {
-		return conCookie(authService.verificar(req.tiendaSlug(), req.email(), req.codigo(),
+		return conCookie(authService.registrar(req.tiendaSlug(), req.nombre(), req.email(),
+				req.password(), ipDe(request, xff), agente));
+	}
+
+	@PostMapping("/login")
+	@Operation(summary = "Login con email+contrasena; 401 generico sin enumerar")
+	public ResponseEntity<ClienteTokensResponse> login(@Valid @RequestBody LoginClienteRequest req,
+			HttpServletRequest request,
+			@RequestHeader(value = "X-Forwarded-For", required = false) String xff,
+			@RequestHeader(value = "User-Agent", required = false) String agente) {
+		return conCookie(authService.login(req.tiendaSlug(), req.email(), req.password(),
 				ipDe(request, xff), agente));
 	}
 
@@ -109,11 +108,6 @@ public class ClienteAuthController {
 				.body(new ClienteTokensResponse(emitida.access(), emitida.clienteId()));
 	}
 
-	/**
-	 * IP real: primer X-Forwarded-For si hay proxy confiable, si no la remota.
-	 * `server.forward-headers-strategy=native` deja que el contenedor resuelva
-	 * la cadena de proxies (condición 4 de ejecución).
-	 */
 	static String ipDe(HttpServletRequest request, String xff) {
 		if (xff != null && !xff.isBlank()) {
 			return xff.split(",")[0].trim();

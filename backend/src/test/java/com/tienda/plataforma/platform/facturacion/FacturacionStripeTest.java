@@ -70,12 +70,12 @@ class FacturacionStripeTest {
 				}
 				if ("GET".equalsIgnoreCase(x.getRequestMethod())) {
 					responder(x, "{\"id\":\"sub_test_9\",\"latest_invoice\":"
-							+ "{\"payment_intent\":{\"client_secret\":\"pi_secret_test\"}}}");
+							+ "{\"confirmation_secret\":{\"client_secret\":\"pi_secret_test\"}}}");
 					return;
 				}
 				ultimoCuerpoSub.set(new String(x.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
 				responder(x, "{\"id\":\"sub_test_9\",\"latest_invoice\":"
-						+ "{\"payment_intent\":{\"client_secret\":\"pi_secret_test\"}}}");
+						+ "{\"confirmation_secret\":{\"client_secret\":\"pi_secret_test\"}}}");
 			});
 			stub.createContext("/v1/prices", x -> {
 				String intervalo = x.getRequestURI().getPath().contains("price_a") ? "year" : "month";
@@ -147,8 +147,13 @@ class FacturacionStripeTest {
 		facturacion.suscribir(tienda.getId(), Suscripcion.MENSUAL);
 
 		Suscripcion s = suscripciones.findByTiendaId(tienda.getId()).orElseThrow();
-		assertEquals("facturacion-" + s.getId() + "-customer", ultimaIdempotenciaCustomer.get());
-		assertEquals("facturacion-" + s.getId() + "-mensual-subscription", ultimaIdempotenciaSub.get());
+		assertTrue(ultimaIdempotenciaCustomer.get()
+				.startsWith("facturacion-" + s.getId() + "-mensual-customer-"), ultimaIdempotenciaCustomer.get());
+		assertTrue(ultimaIdempotenciaSub.get()
+				.startsWith("facturacion-" + s.getId() + "-mensual-subscription-"),
+				ultimaIdempotenciaSub.get());
+		assertTrue(ultimaIdempotenciaSub.get()
+				.matches(".*-[0-9a-f]{12}$"), ultimaIdempotenciaSub.get());
 		assertTrue(ultimoCuerpoSub.get().contains("expand"), ultimoCuerpoSub.get());
 	}
 
@@ -206,8 +211,14 @@ class FacturacionStripeTest {
 		facturacion.suscribir(tienda.getId(), Suscripcion.MENSUAL);
 
 		String inv = "{\"id\":\"evt-w-1\",\"type\":\"invoice.payment_succeeded\","
-				+ "\"data\":{\"object\":{\"subscription\":\"sub_test_9\"}}}";
+				+ "\"data\":{\"object\":{\"id\":\"in_test_1\",\"parent\":"
+				+ "{\"type\":\"subscription_details\",\"subscription_details\":"
+				+ "{\"subscription\":\"sub_test_9\"}}}}}";
 		enviar(inv).andExpect(status().isOk());
+		/* Forma legada (API vieja): mismo efecto. */
+		String invLegado = "{\"id\":\"evt-w-1b\",\"type\":\"invoice.payment_succeeded\","
+				+ "\"data\":{\"object\":{\"subscription\":\"sub_test_9\"}}}";
+		enviar(invLegado).andExpect(status().isOk());
 		enviar(inv).andExpect(status().isOk());
 		Suscripcion s = suscripciones.findByTiendaId(tienda.getId()).orElseThrow();
 		assertEquals(Suscripcion.ACTIVA, s.getEstado());
@@ -220,6 +231,14 @@ class FacturacionStripeTest {
 		assertEquals(Suscripcion.CANCELADA,
 				suscripciones.findByTiendaId(tienda.getId()).orElseThrow().getEstado());
 		assertFalse(tiendas.findById(tienda.getId()).orElseThrow().getActiva());
+	}
+
+	@Test
+	void invoiceSinSuscripcionSeRechaza() throws Exception {
+		nuevaTienda("fx-");
+		String sinSub = "{\"id\":\"evt-w-9\",\"type\":\"invoice.payment_succeeded\","
+				+ "\"data\":{\"object\":{\"id\":\"in_test_9\"}}}";
+		enviar(sinSub).andExpect(status().isConflict());
 	}
 
 	private org.springframework.test.web.servlet.ResultActions enviar(String cuerpo) throws Exception {

@@ -30,7 +30,7 @@ import com.tienda.plataforma.tenants.entity.TiendaUsuario;
 import com.tienda.plataforma.tenants.repository.TiendaRepository;
 import com.tienda.plataforma.tenants.repository.TiendaUsuarioRepository;
 
-/** Etiquetas: admin asigna a productos propios; el público filtra por tienda. */
+/** Etiquetas: el owner asigna a productos propios; el público filtra por tienda. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -52,7 +52,7 @@ class EtiquetasTest {
 
 	Tienda tienda;
 	Producto producto;
-	String jwtAdmin;
+	String jwtOwner;
 
 	@BeforeEach
 	void fixtures() {
@@ -63,13 +63,13 @@ class EtiquetasTest {
 		tienda.setActiva(true);
 		tiendas.save(tienda);
 
-		Usuario admin = nuevoUsuario("ga-" + tag);
+		Usuario owner = nuevoUsuario("ga-" + tag);
 		TiendaUsuario v = new TiendaUsuario();
 		v.setTienda(tienda);
-		v.setUsuario(admin);
-		v.setRolTienda(TiendaUsuario.ADMIN);
+		v.setUsuario(owner);
+		v.setRolTienda(TiendaUsuario.STORE_OWNER);
 		vinculos.save(v);
-		jwtAdmin = jwtService.acceso(admin.getId(), List.of("admin"));
+		jwtOwner = jwtService.acceso(owner.getId(), List.of());
 
 		producto = new Producto();
 		producto.setTienda(tienda);
@@ -80,10 +80,10 @@ class EtiquetasTest {
 	}
 
 	@Test
-	void adminCreaAsignaFiltraYQuita() throws Exception {
+	void ownerCreaAsignaFiltraYQuita() throws Exception {
 		String slugTag = "tag-" + UUID.randomUUID().toString().substring(0, 8);
-		String creada = mvc.perform(post("/api/admin/etiquetas")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		String creada = mvc.perform(post("/api/tienda/etiquetas")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"nombre\":\"Oferta\",\"slug\":\"" + slugTag + "\"}"))
@@ -91,22 +91,22 @@ class EtiquetasTest {
 				.andExpect(jsonPath("$.slug").value(slugTag))
 				.andReturn().getResponse().getContentAsString();
 		long etiquetaId = ((Number) com.jayway.jsonpath.JsonPath.read(creada, "$.id")).longValue();
-		mvc.perform(post("/api/admin/etiquetas")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/etiquetas")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"nombre\":\"Otra\",\"slug\":\"" + slugTag + "\"}"))
 				.andExpect(status().isConflict());
 
 		String asignar = "{\"productoId\":" + producto.getId() + "}";
-		mvc.perform(post("/api/admin/etiquetas/{id}/productos", etiquetaId)
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/etiquetas/{id}/productos", etiquetaId)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(asignar))
 				.andExpect(status().isOk());
-		mvc.perform(post("/api/admin/etiquetas/{id}/productos", etiquetaId)
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/etiquetas/{id}/productos", etiquetaId)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(asignar))
@@ -127,8 +127,8 @@ class EtiquetasTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.etiquetas[?(@=='" + slugTag + "')]").exists());
 
-		mvc.perform(delete("/api/admin/etiquetas/{id}/productos/{p}", etiquetaId, producto.getId())
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(delete("/api/tienda/etiquetas/{id}/productos/{p}", etiquetaId, producto.getId())
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug()))
 				.andExpect(status().isNoContent());
 		mvc.perform(get("/api/storefront/{slug}/etiquetas", tienda.getSlug()))
@@ -151,8 +151,8 @@ class EtiquetasTest {
 		ajeno.setEstado(Producto.ACTIVO);
 		productos.save(ajeno);
 
-		String creada = mvc.perform(post("/api/admin/etiquetas")
-				.header("Authorization", "Bearer " + jwtAdmin)
+		String creada = mvc.perform(post("/api/tienda/etiquetas")
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"nombre\":\"X\",\"slug\":\"tagx-" + tag + "\"}"))
@@ -160,8 +160,8 @@ class EtiquetasTest {
 				.andReturn().getResponse().getContentAsString();
 		long etiquetaId = ((Number) com.jayway.jsonpath.JsonPath.read(creada, "$.id")).longValue();
 
-		mvc.perform(post("/api/admin/etiquetas/{id}/productos", etiquetaId)
-				.header("Authorization", "Bearer " + jwtAdmin)
+		mvc.perform(post("/api/tienda/etiquetas/{id}/productos", etiquetaId)
+				.header("Authorization", "Bearer " + jwtOwner)
 				.header("X-Tienda-Slug", tienda.getSlug())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"productoId\":" + ajeno.getId() + "}"))

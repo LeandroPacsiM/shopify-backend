@@ -11,21 +11,21 @@ flowchart TD
     R --> V["POST /auth/email/confirmar<br/>verifica email"]
     V --> L["POST /auth/login + /auth/login/totp<br/>JWT limitado mfa=pendiente"]
     L --> T["POST /auth/tiendas<br/>nace STORE_OWNER + suscripción pendiente"]
-    T --> Q["trial: GETs + catálogo sí;<br/>escritura /api/admin = 403"]
+    T --> Q["trial: GETs + catálogo sí;<br/>escritura /api/tienda = 403"]
     Q --> W["POST /auth/totp/* → /auth/login/totp<br/>JWT completo mfa=completa"]
-    W --> F["POST /api/admin/facturacion/suscribir<br/>activa checkout (gate al dinero)"]
-    F --> C["POST /api/admin/productos<br/>+ colecciones, etiquetas, inventario"]
-    C --> E["POST /api/admin/usuarios<br/>equipo ADMIN/OPERATOR"]
+    W --> F["POST /api/tienda/facturacion/suscribir<br/>activa checkout (gate al dinero)"]
+    F --> C["POST /api/tienda/productos<br/>+ colecciones, etiquetas, inventario"]
+    C --> E["POST /api/tienda/usuarios<br/>equipo ADMIN/OPERATOR"]
     E --> O["opera: pedidos, pagos, reembolsos,<br/>envíos, reseñas, notificaciones"]
-    O --> X["PATCH /api/admin/tienda/propietario<br/>transfiere (solo owner)"]
+    O --> X["PATCH /api/tienda/tienda/propietario<br/>transfiere (solo owner)"]
 ```
 
 ## ADMIN / OPERATOR — operar la tienda (sin ser dueños)
 
 ```mermaid
 flowchart TD
-    A["miembro agregado por email<br/>POST /api/admin/usuarios"]
-    A --> G["GET /api/admin/**<br/>ambos administran"]
+    A["miembro agregado por email<br/>POST /api/tienda/usuarios"]
+    A --> G["GET /api/tienda/**<br/>ambos administran"]
     G --> D["ADMIN sí: equipo, pasarelas,<br/>facturación, reset 2FA"]
     G --> P["OPERATOR no: 403 en<br/>/usuarios, /pasarelas, /facturacion"]
 ```
@@ -56,8 +56,8 @@ flowchart TD
 
 ## Reglas cruzadas
 
-- JWT CUSTOMER nunca abre `/api/admin`; JWT staff nunca compra en `/checkout`.
-- JWT staff `mfa=pendiente` solo lee bajo `/api/admin`; la escritura es 403
+- JWT CUSTOMER nunca abre `/api/tienda`; JWT staff nunca compra en `/checkout`.
+- JWT staff `mfa=pendiente` solo lee bajo `/api/tienda`; la escritura es 403
   hasta enrolar + verificar (deny-list ADR-017).
 - Mismo email permitido en ambos mundos, incluso en la misma tienda, sin
   compartir credenciales, sesiones ni permisos.

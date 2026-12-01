@@ -1,13 +1,22 @@
-import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/AuthContext';
+import { slugActivo } from '../../features/equipo/api';
+import { verSuscripcion } from '../../features/facturacion/api';
 import AdminShell from '../../shared/components/AdminShell';
-import EnrolarTotp from '../../shared/components/EnrolarTotp';
 
 export default function AdminPage() {
-  const { accessToken, roles, email, mfa, restaurando, salir, refrescar } = useAuth();
+  const { accessToken, roles, email, restaurando, salir, refrescar } = useAuth();
   const nav = useNavigate();
   const [msg, setMsg] = useState<string | null>(null);
+  const [pendientePago, setPendientePago] = useState(false);
+
+  useEffect(() => {
+    if (!accessToken || !slugActivo()) return;
+    verSuscripcion(accessToken)
+      .then((s) => setPendientePago(s.estado !== 'activa'))
+      .catch(() => {});
+  }, [accessToken]);
 
   if (restaurando) return <p className="muted">Restaurando sesión…</p>;
   if (!accessToken) return <Navigate to="/login" replace />;
@@ -32,20 +41,18 @@ export default function AdminPage() {
             Esto es lo que tu tienda necesita para despegar.
           </p>
         </div>
-        {mfa === 'pendiente' ? (
-          <span className="badge badge-trial">Tienda de prueba</span>
-        ) : (
-          <span className="badge badge-full">Tienda activa</span>
-        )}
+        <span className="badge badge-full">Tienda activa</span>
       </div>
 
-      {mfa === 'pendiente' && email && (
+      {pendientePago && (
         <div className="card">
-          <h3>Te falta un paso para vender</h3>
+          <h3>Tu tienda está en prueba</h3>
           <p className="muted small" style={{ margin: '0 0 12px' }}>
-            Activa la verificación en dos pasos aquí mismo y tu tienda quedará lista para cobrar.
+            Puedes montar todo, pero el checkout se desbloquea al activar tu plan.
           </p>
-          <EnrolarTotp email={email} />
+          <Link to="/tienda/plan" className="btn btn-primary" style={{ width: 'auto' }}>
+            Ver mi plan
+          </Link>
         </div>
       )}
 
@@ -59,12 +66,12 @@ export default function AdminPage() {
           <p>
             {roles.length
               ? roles.join(', ')
-              : 'Propietario (los permisos viven en tu tienda)'}
+              : 'Vive en cada tienda — míralo en Mis tiendas'}
           </p>
         </div>
         <div className="stat">
           <h3>Estado de sesión</h3>
-          <p>{mfa === 'pendiente' ? 'Prueba — solo lectura' : 'Completa — acceso total'}</p>
+          <p>Completa — acceso total</p>
         </div>
       </div>
 

@@ -51,7 +51,7 @@ sequenceDiagram
     S->>D: TX: revoca vieja (reemplazado_por) + crea nueva misma familia (re-deriva `mfa` del flag)
     C-->>U: JWT + refresh nuevos
     Note over C,D: reuso de refresh rotado = revocar familia entera
-    Note over C,D: escritura /api/admin con pendiente = 403 (deny-list)
+    Note over C,D: escritura /api/tienda con pendiente = 403 (deny-list)
 ```
 
 ## Auth CUSTOMER passwordless (RF-AUTH-10, `aud=tienda-storefront`)

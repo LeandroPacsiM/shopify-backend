@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
  * a cualquier destinatario en plan gratis).
  */
 @Service
-@ConditionalOnProperty(name = "mail.proveedor", havingValue = "brevo")
+@ConditionalOnProperty(name = "mail.proveedor", havingValue = "brevo", matchIfMissing = true)
 public class BrevoMailService implements MailService {
 
 	private static final Logger LOG = LoggerFactory.getLogger(BrevoMailService.class);

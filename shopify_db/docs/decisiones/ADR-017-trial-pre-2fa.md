@@ -18,7 +18,7 @@ Sesión staff limitada pre-2FA con 2FA obligatorio al activar cobros:
 - Password + email verificado bastan para JWT `mfa=pendiente`: crea tienda
   (nace STORE_OWNER), enrola TOTP, lee (GETs, catálogo). Sin migración: el
   alcance se deriva al emitir y viaja en el JWT (stateless).
-- Deny-list: toda escritura bajo `/api/admin/**` con pendiente es 403;
+- Deny-list: toda escritura bajo `/api/tienda/**` con pendiente es 403;
   GET/HEAD/OPTIONS pasan. Ops ni la mira (sin roles en la limitada).
 - El gate al dinero replica Shopify Payments: suscribir/activar checkout,
   pagos, pasarelas, equipo, transferencia y reset 2FA exigen JWT completo.

@@ -157,12 +157,9 @@ class AuthDurabilityTest {
 	void resetTotpRevocaTodasLasSesionesDelUsuario() throws Exception {
 		String tag = UUID.randomUUID().toString().substring(0, 8);
 		Tienda tienda = nuevaTiendaConOwner(tag);
-		Usuario admin = nuevoUsuario("admin-reset-" + tag);
-		TiendaUsuario vinculo = new TiendaUsuario();
-		vinculo.setTienda(tienda);
-		vinculo.setUsuario(admin);
-		vinculo.setRolTienda(TiendaUsuario.ADMIN);
-		tiendaUsuarios.save(vinculo);
+		Usuario dueno = tiendaUsuarios.findByTiendaId(tienda.getId()).stream()
+				.filter(x -> TiendaUsuario.STORE_OWNER.equals(x.getRolTienda()))
+				.map(TiendaUsuario::getUsuario).findFirst().orElseThrow();
 
 		Usuario objetivo = nuevoUsuario("cliente-reset-" + tag);
 		Cliente cliente = new Cliente();
@@ -170,11 +167,11 @@ class AuthDurabilityTest {
 		cliente.setAceptaMarketing(false);
 		cliente.setEmail(objetivo.getEmail());
 		clientes.save(cliente);
-		// F3: el reseteo exige membresía staff; el objetivo es operador.
+		// F3: el reseteo exige membresía staff; el objetivo es staff.
 		TiendaUsuario vinculoObjetivo = new TiendaUsuario();
 		vinculoObjetivo.setTienda(tienda);
 		vinculoObjetivo.setUsuario(objetivo);
-		vinculoObjetivo.setRolTienda(TiendaUsuario.OPERADOR);
+		vinculoObjetivo.setRolTienda(TiendaUsuario.STAFF);
 		tiendaUsuarios.save(vinculoObjetivo);
 		objetivo.setTotpSecret(crypto.cifrar(totp.generarSecreto()));
 		objetivo.setTotpHabilitado(true);
@@ -189,7 +186,7 @@ class AuthDurabilityTest {
 		anterior.setReemplazadoPor(actual);
 		sesiones.saveAndFlush(anterior);
 
-		authService.resetTotpPorAdmin(admin.getId(), objetivo.getId(), tienda.getId());
+		authService.resetTotpPorOwner(dueno.getId(), objetivo.getId(), tienda.getId());
 
 		Usuario reseteado = recargar(objetivo);
 		assertFalse(reseteado.getTotpHabilitado());
@@ -203,15 +200,16 @@ class AuthDurabilityTest {
 	}
 
 	@Test
-	void refreshRotaYReemiteLimitadaSiTotpSigueDeshabilitado() throws Exception {
+	void refreshRotaYReemiteCompletaSiTotpSigueDeshabilitado() throws Exception {
 		Usuario usuario = nuevoUsuario("refresh-totp-off-");
 		UUID familia = UUID.randomUUID();
 		String refresh = "refresh-totp-off-" + UUID.randomUUID();
 		sesiones.save(nuevaSesion(usuario, familia, refresh));
 
-		// ADR-017: sin 2FA no se revoca; se rota y se re-emite limitada.
+		// 2FA opcional: sin 2FA el refresh rota y re-emite sesión completa.
 		AuthService.SesionEmitida emitida = authService.refresh(refresh, null, null);
-		assertTrue(jwtService.esMfaPendiente(jwtService.verificarStaff(emitida.accessToken())));
+		assertEquals(JwtService.MFA_COMPLETA,
+				jwtService.verificarStaff(emitida.accessToken()).getClaim("mfa").asString());
 
 		Sesion anterior = sesiones.findByTokenHash(hash(refresh)).orElseThrow();
 		assertNotNull(anterior.getRevocadoEn());

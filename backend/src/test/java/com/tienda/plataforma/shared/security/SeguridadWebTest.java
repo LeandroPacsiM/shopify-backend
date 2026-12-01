@@ -25,7 +25,7 @@ class SeguridadWebTest {
 
 	@Test
 	void adminNoCacheaNiIndexa() throws Exception {
-		mvc.perform(get("/api/admin/pedidos"))
+		mvc.perform(get("/api/tienda/pedidos"))
 				.andExpect(status().isForbidden())
 				.andExpect(header().string("Cache-Control", "no-store"))
 				.andExpect(header().string("X-Robots-Tag", "noindex, nofollow"));
@@ -49,13 +49,13 @@ class SeguridadWebTest {
 
 	@Test
 	void corsSoloAlSpa() throws Exception {
-		mvc.perform(options("/api/admin/pedidos")
+		mvc.perform(options("/api/tienda/pedidos")
 				.header("Origin", "http://localhost:5173")
 				.header("Access-Control-Request-Method", "GET"))
 				.andExpect(status().isOk())
 				.andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
 
-		mvc.perform(options("/api/admin/pedidos")
+		mvc.perform(options("/api/tienda/pedidos")
 				.header("Origin", "https://evil.example.com")
 				.header("Access-Control-Request-Method", "GET"))
 				.andExpect(header().doesNotExist("Access-Control-Allow-Origin"));

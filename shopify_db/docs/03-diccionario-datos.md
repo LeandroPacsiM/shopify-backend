@@ -252,9 +252,11 @@ Este documento describe las 59 tablas (V1 en `database/01_esquema_shopify.sql` +
 | id | BIGSERIAL | PK | No | Identificador del producto. |
 | tienda_id | BIGINT | FK a tiendas(id) ON DELETE RESTRICT | No | Tienda propietaria (V11). |
 | proveedor_id | BIGINT | FK a proveedores(id) ON DELETE SET NULL | Sí | Proveedor asociado; se conserva el producto sin proveedor si este se elimina. |
-| titulo | VARCHAR(255) | — | No | Nombre visible del producto. |
+| titulo | VARCHAR(255) | — | No | Nombre del borrador (visible tras Publicar). |
+| titulo_pub | VARCHAR(255) | (V37) | No | Nombre vigente en tienda. |
 | slug | VARCHAR(255) | UNIQUE | No | Identificador textual único empleado en la URL del producto. |
-| descripcion | TEXT | — | Sí | Descripción comercial detallada. |
+| descripcion | TEXT | — | Sí | Descripción del borrador (visible tras Publicar). |
+| descripcion_pub | TEXT | (V37) | Sí | Descripción vigente en tienda. |
 | estado | VARCHAR(20) | DEFAULT 'borrador'; chk_producto_estado CHECK (estado IN ('borrador', 'activo', 'archivado')) | No | Situación editorial del producto dentro del catálogo. |
 | publicado_en | TIMESTAMPTZ | — | Sí | Momento en que el producto fue publicado. |
 | creado_en | TIMESTAMPTZ | DEFAULT NOW() | No | Fecha y hora de creación. |
@@ -290,12 +292,18 @@ Este documento describe las 59 tablas (V1 en `database/01_esquema_shopify.sql` +
 |---|---|---|---|---|
 | id | BIGSERIAL | PK | No | Identificador de la variante. |
 | producto_id | BIGINT | FK a productos(id) ON DELETE CASCADE | No | Producto general del que deriva la variante. |
-| sku | VARCHAR(100) | UNIQUE | Sí | Código de inventario opcional y único para la variante. |
+| sku | VARCHAR(100) | UNIQUE | Sí | SKU del borrador (único); se copia a `sku_pub` al publicar. |
+| sku_pub | VARCHAR(100) | (V37) | Sí | SKU vigente en tienda. |
 | codigo_barras | VARCHAR(100) | — | Sí | Código de barras asociado a la unidad comercial. |
-| precio | NUMERIC(12,2) | CHECK (precio >= 0) | No | Precio de venta vigente de la variante. |
+| precio | NUMERIC(12,2) | CHECK (precio >= 0) | No | Precio del borrador. |
+| precio_pub | NUMERIC(12,2) | (V37) | Sí | Precio vigente en tienda (el que cobra el checkout). |
 | precio_comparativo | NUMERIC(12,2) | CHECK (precio_comparativo >= 0) | Sí | Precio de referencia utilizado para mostrar comparaciones o rebajas. |
+| costo | NUMERIC(12,2) | CHECK (costo >= 0) (V32) | Sí | Costo del borrador para margen (Nivel 2); NULL = por definir. |
+| costo_pub | NUMERIC(12,2) | (V37) | Sí | Costo vigente (snapshot al confirmar pedido). |
 | peso_gramos | INTEGER | CHECK (peso_gramos >= 0) | Sí | Peso de la variante expresado en gramos. |
-| activo | BOOLEAN | DEFAULT TRUE | No | Indica si la variante está habilitada para su venta. |
+| activo | BOOLEAN | DEFAULT TRUE | No | Habilitada en el borrador. |
+| activo_pub | BOOLEAN | (V37) | Sí | Habilitada en tienda; apagarla equivale a despublicar la variante. |
+| estado | VARCHAR(20) | CHECK BORRADOR\|PUBLICADO; DEFAULT PUBLICADO (V37) | No | BORRADOR = nueva, no comprable hasta Publicar. |
 | creado_en | TIMESTAMPTZ | DEFAULT NOW() | No | Fecha y hora de creación de la variante. |
 
 ## variante_opcion_valores
@@ -316,10 +324,16 @@ Este documento describe las 59 tablas (V1 en `database/01_esquema_shopify.sql` +
 |---|---|---|---|---|
 | id | BIGSERIAL | PK | No | Identificador de la imagen. |
 | producto_id | BIGINT | FK a productos(id) ON DELETE CASCADE | No | Producto al que pertenece la imagen. |
-| variante_id | BIGINT | FK a producto_variantes(id) ON DELETE SET NULL | Sí | Variante específica ilustrada por la imagen, si corresponde. |
-| url | VARCHAR(500) | — | No | Ubicación pública o interna del recurso gráfico. |
+| variante_id | BIGINT | FK a producto_variantes(id) ON DELETE SET NULL | Sí | Variante del borrador (V34b); se copia a `variante_pub_id` al publicar. |
+| variante_pub_id | BIGINT | FK a producto_variantes(id) ON DELETE SET NULL (V36) | Sí | Variante vigente en el storefront. |
+| url | VARCHAR(500) | — | No | Ubicación del recurso: URL externa https, o ruta servida por el backend (`/api/storefront/{slug}/imagenes/{id}`) cuando hay binario (V34). |
+| datos | BYTEA | CHECK pareja con mime (V34) | Sí | Binario subido (JPEG/PNG/WebP, máx. 2 MB); NULL = imagen por URL externa. |
+| mime | VARCHAR(50) | CHECK pareja con datos (V34) | Sí | MIME real verificado por bytes mágicos; NULL si no hay binario. |
 | texto_alt | VARCHAR(255) | — | Sí | Texto alternativo para accesibilidad y contexto de la imagen. |
-| posicion | INTEGER | DEFAULT 0 | No | Orden de presentación dentro de la galería. |
+| posicion | INTEGER | DEFAULT 0 | No | Orden del borrador dentro de la galería; la primera viva es la portada del borrador (V38, implícita). |
+| posicion_pub | INTEGER | DEFAULT 0 (V38) | No | Orden vigente en el storefront; la primera PUBLICADO viva es la portada de la tienda (V38, implícita). Publicar copia posicion → posicion_pub. |
+| estado | VARCHAR(20) | CHECK BORRADOR\|PUBLICADO; DEFAULT PUBLICADO (V36) | No | BORRADOR = recién subida, invisible en tienda; PUBLICADO = visible. |
+| eliminada | BOOLEAN | DEFAULT FALSE (V36) | No | Tumba: quitar una PUBLICADO la oculta del admin pero sigue en tienda hasta publicar (quitar un BORRADOR lo borra de inmediato). |
 | creado_en | TIMESTAMPTZ | DEFAULT NOW() | No | Fecha y hora de registro de la imagen. |
 
 ## colecciones
@@ -560,6 +574,7 @@ Este documento describe las 59 tablas (V1 en `database/01_esquema_shopify.sql` +
 | sku | VARCHAR(100) | — | Sí | SKU histórico de la unidad vendida. |
 | cantidad | INTEGER | CHECK (cantidad > 0) | No | Número de unidades vendidas. |
 | precio_unitario | NUMERIC(12,2) | CHECK (precio_unitario >= 0) | No | Precio por unidad aplicado en la venta. |
+| costo_unitario | NUMERIC(12,2) | CHECK (costo_unitario >= 0) (V32) | Sí | Costo congelado al confirmar (snapshot como el precio); NULL = sin costo. |
 | precio_total | NUMERIC(12,2) | CHECK (precio_total >= 0) | No | Importe total registrado para la línea. |
 
 ## pedido_direcciones
@@ -862,7 +877,7 @@ Este documento describe las 59 tablas (V1 en `database/01_esquema_shopify.sql` +
 | id | BIGSERIAL | PK | No | Identificador de la asignación. |
 | tienda_id | BIGINT | FK a tiendas(id) ON DELETE CASCADE; UNIQUE compuesto uq_tienda_usuario (tienda_id, usuario_id) | No | Tienda del rol. |
 | usuario_id | BIGINT | FK a usuarios(id) ON DELETE CASCADE; UNIQUE compuesto uq_tienda_usuario (tienda_id, usuario_id) | No | Usuario con rol en la tienda. |
-| rol_tienda | VARCHAR(20) | CHECK `('store_owner','admin','operador')` + índice único parcial ≤1 (V21) + trigger diferido ≥1 (V22) | No | Rol dentro de la tienda; SUPER_ADMIN va en `usuario_roles` global. |
+| rol_tienda | VARCHAR(20) | CHECK `('store_owner','staff')` (`admin` eliminado en V28; `operador`→`staff` en V24) + índice único parcial ≤1 (V21) + trigger diferido ≥1 (V22) | No | Rol dentro de la tienda; ADMIN plataforma va en `usuario_roles` global. |
 | creado_en | TIMESTAMPTZ | DEFAULT NOW() | No | Fecha y hora de la asignación. |
 
 ## suscripciones
@@ -892,3 +907,15 @@ Este documento describe las 59 tablas (V1 en `database/01_esquema_shopify.sql` +
 | referencia_externa | VARCHAR(255) | UNIQUE | No | Event-id externo (dedup). |
 | tipo | VARCHAR(100) | — | No | Tipo de evento (suscripcion.pagada, suscripcion.vencida). |
 | creado_en | TIMESTAMPTZ | DEFAULT NOW() | No | Fecha y hora de proceso. |
+
+## visitas_diarias
+
+**Descripción:** Conteo diario de visitas del storefront por tienda (V33, Fase 3). Tracking 100% propio: sin cookies, sin PII, una fila por tienda y día. La conversión sale de cruzarla con `pedidos`.
+
+| Campo | Tipo | Restricciones | Nulo | Descripción |
+|---|---|---|---|---|
+| id | BIGSERIAL | PK | No | Identificador del conteo. |
+| tienda_id | BIGINT | FK a tiendas(id) ON DELETE CASCADE; UNIQUE compuesto uq_visita_tienda_fecha (tienda_id, fecha) | No | Tienda visitada. |
+| fecha | DATE | — | No | Día del conteo (fecha del servidor). |
+| visitas | INTEGER | CHECK (visitas >= 0) | No | Visitas acumuladas del día. |
+| creado_en | TIMESTAMPTZ | DEFAULT NOW() | No | Fecha y hora de creación de la fila. |

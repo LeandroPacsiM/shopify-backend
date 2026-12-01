@@ -120,6 +120,10 @@ public class SecurityConfig {
 						"/api/storefront/*/chat", "/api/storefront/*/chat/**")
 							.access(rolesTienda.clienteDeTienda())
 						.requestMatchers("/api/storefront/**").denyAll()
+						// Estrategia A: el SPA vive en este mismo contenedor. Sus rutas y
+						// estáticos (GET /**) son públicos: todo lo de /api, /auth y /ws
+						// ya casó con una regla anterior, así que esto no abre el API.
+						.requestMatchers(HttpMethod.GET, "/**").permitAll()
 						.anyRequest().authenticated())
 				.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
 				.addFilterBefore(clienteJwtFilter, JwtFilter.class)

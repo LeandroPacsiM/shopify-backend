@@ -18,6 +18,11 @@ public interface PaymentAdapter {
 
 	boolean verificaFirma(TiendaPasarela credenciales, String cuerpo, String firma);
 
+	/** Secreto para confirmar en el front (Payment Element); null si no aplica (mock). */
+	default String secretoCliente(TiendaPasarela credenciales, String transaccionExternaId) {
+		return null;
+	}
+
 	record CargoResultado(String transaccionExternaId, String estadoInicial, String metodo) {
 	}
 

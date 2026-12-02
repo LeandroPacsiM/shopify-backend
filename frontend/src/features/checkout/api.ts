@@ -133,9 +133,41 @@ export function crearOrden(s: SesionCliente, input: CrearOrdenInput): Promise<Ch
   });
 }
 
-/** Confirma (pago simulado en modo prueba): descuenta stock y genera el pedido. */
+/** Confirma (mock: pago simulado; stripe: pedido PENDIENTE hasta el webhook). */
 export function confirmarOrden(s: SesionCliente, checkoutId: number): Promise<PedidoConfirmado> {
   return llamar<PedidoConfirmado>(s, `/api/checkout/${checkoutId}/confirmar`, 'POST', {});
+}
+
+export interface ConfigPago {
+  proveedor: string;
+  clavePublica: string | null;
+}
+
+/** Qué pasarela usa la tienda (público; la clave pública es publicable). */
+export async function configPago(slug: string): Promise<ConfigPago> {
+  const res = await fetch(`/api/storefront/${slug}/pagos/config`);
+  if (!res.ok) throw new Error(await leerError(res));
+  return (await res.json()) as ConfigPago;
+}
+
+export interface IntentoPago {
+  id: number;
+  estado: string;
+  monto: number;
+  transaccionExternaId: string;
+  secretoCliente: string | null;
+}
+
+/** Crea un intento de cobro por el saldo (requiere CUSTOMER). */
+export function crearIntentoPago(
+  s: SesionCliente,
+  pedidoId: number,
+  pasarela: string,
+): Promise<IntentoPago> {
+  return llamar<IntentoPago>(s, `/api/checkout/pedidos/${pedidoId}/pagos`, 'POST', {
+    pasarela,
+    idempotencia: crypto.randomUUID(),
+  });
 }
 
 /** S/ con formato peruano. */

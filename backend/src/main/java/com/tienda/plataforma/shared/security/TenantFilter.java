@@ -136,7 +136,8 @@ public class TenantFilter extends OncePerRequestFilter {
 						|| recurso.startsWith("/imagenes/")
 						|| recurso.startsWith("/tema/imagenes/")
 						|| recurso.equals("/colecciones") || recurso.startsWith("/colecciones/")
-						|| recurso.equals("/etiquetas") || recurso.equals("/envios"));
+						|| recurso.equals("/etiquetas") || recurso.equals("/envios")
+						|| recurso.equals("/pagos/config"));
 		return carrito || catalogo || visita;
 	}
 

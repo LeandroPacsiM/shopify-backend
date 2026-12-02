@@ -91,6 +91,25 @@ public class StripeAdapter implements PaymentAdapter {
 		return FirmaStripe.verificar(whsecDe(credenciales), cuerpo, firma);
 	}
 
+	/** client_secret del PaymentIntent para confirmarlo con Payment Element. */
+	@Override
+	public String secretoCliente(TiendaPasarela credenciales, String transaccionExternaId) {
+		String claveSecreta = claveSecretaTest(credenciales);
+		String respuesta = get("/v1/payment_intents/"
+				+ URLEncoder.encode(transaccionExternaId, StandardCharsets.UTF_8), claveSecreta);
+		try {
+			JsonNode secreto = json.readTree(respuesta).get("client_secret");
+			if (secreto == null || !secreto.isTextual() || secreto.asText().isBlank()) {
+				throw new IllegalStateException("stripe sin client_secret");
+			}
+			return secreto.asText();
+		} catch (IllegalStateException e) {
+			throw e;
+		} catch (Exception e) {
+			throw new IllegalStateException("stripe respuesta inválida", e);
+		}
+	}
+
 	private String claveSecretaTest(TiendaPasarela credenciales) {
 		if (!TiendaPasarela.TEST.equals(credenciales.getModo())) {
 			throw new IllegalStateException("stripe test solo en modo test");
@@ -120,6 +139,27 @@ public class StripeAdapter implements PaymentAdapter {
 
 	private long centimos(BigDecimal monto) {
 		return monto.multiply(BigDecimal.valueOf(100)).setScale(0, RoundingMode.HALF_UP).longValueExact();
+	}
+
+	private String get(String ruta, String secreto) {
+		try {
+			HttpResponse<String> respuesta = http.send(
+					HttpRequest.newBuilder()
+							.uri(URI.create(baseUrl + ruta))
+							.timeout(Duration.ofSeconds(15))
+							.header("Authorization", "Bearer " + secreto)
+							.GET()
+							.build(),
+					HttpResponse.BodyHandlers.ofString());
+			if (respuesta.statusCode() < 200 || respuesta.statusCode() >= 300) {
+				throw new IllegalStateException("stripe " + respuesta.statusCode() + ": " + respuesta.body());
+			}
+			return respuesta.body();
+		} catch (IllegalStateException e) {
+			throw e;
+		} catch (Exception e) {
+			throw new IllegalStateException("stripe no disponible", e);
+		}
 	}
 
 	private String post(String ruta, String secreto, String idempotencia, String cuerpo) {

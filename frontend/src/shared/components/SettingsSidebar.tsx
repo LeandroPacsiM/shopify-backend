@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { letrasTienda } from './StoreSwitcher';
 
-export type AjusteActivo = 'general' | 'plan' | 'usuarios' | 'sucursales' | 'seguridad';
+export type AjusteActivo = 'general' | 'plan' | 'usuarios' | 'sucursales' | 'seguridad' | 'pagos';
 
 /** Ítems de ajustes (reusados por la lista móvil). `to` ausente = Próximamente. */
 export const ENLACES: {
@@ -26,7 +26,7 @@ export const ENLACES: {
   { id: 'seguridad', etiqueta: 'Verificación en 2 pasos', Icon: ShieldCheck, to: '/tienda/configuracion/seguridad' },
   { id: 'plan', etiqueta: 'Plan', Icon: Landmark, to: '/tienda/plan' },
   { id: 'usuarios', etiqueta: 'Usuarios', Icon: Users, to: '/tienda/equipo' },
-  { id: 'pagos', etiqueta: 'Pagos', Icon: CreditCard },
+  { id: 'pagos', etiqueta: 'Pagos', Icon: CreditCard, to: '/tienda/pagos' },
   { id: 'envios', etiqueta: 'Envío y entrega', Icon: Truck },
   { id: 'sucursales', etiqueta: 'Sucursales', Icon: StoreIcon, to: '/tienda/configuracion/sucursales' },
 ];

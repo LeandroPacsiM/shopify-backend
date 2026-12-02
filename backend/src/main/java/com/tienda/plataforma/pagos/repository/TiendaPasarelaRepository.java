@@ -12,4 +12,6 @@ public interface TiendaPasarelaRepository extends JpaRepository<TiendaPasarela, 
 	Optional<TiendaPasarela> findByTiendaIdAndPasarelaId(Long tiendaId, Long pasarelaId);
 
 	List<TiendaPasarela> findByTiendaIdAndActivoTrue(Long tiendaId);
+
+	Optional<TiendaPasarela> findByTiendaIdAndPasarela_CodigoAndActivoTrue(Long tiendaId, String codigo);
 }

@@ -9,6 +9,7 @@ import ConfiguracionPage from '../pages/admin/ConfiguracionPage';
 import SeguridadPage from '../pages/admin/SeguridadPage';
 import AyudaPage from '../pages/admin/AyudaPage';
 import SucursalesPage from '../pages/admin/SucursalesPage';
+import PagosPage from '../pages/admin/PagosPage';
 import TemasPage from '../pages/admin/TemasPage';
 import CrearTiendaPage from '../pages/admin/CrearTiendaPage';
 import EquipoPage from '../pages/admin/EquipoPage';
@@ -115,6 +116,14 @@ export default function Router() {
         element={
           <RequireAuth>
             <SeguridadPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/tienda/pagos"
+        element={
+          <RequireAuth>
+            <PagosPage />
           </RequireAuth>
         }
       />

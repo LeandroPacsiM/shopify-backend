@@ -37,6 +37,7 @@ import com.tienda.plataforma.venta.entity.PedidoItem;
 import com.tienda.plataforma.venta.entity.TasaImpuesto;
 import com.tienda.plataforma.venta.repository.CarritoItemRepository;
 import com.tienda.plataforma.venta.repository.CarritoRepository;
+import com.tienda.plataforma.pagos.repository.TiendaPasarelaRepository;
 import com.tienda.plataforma.venta.repository.CheckoutDescuentoRepository;
 import com.tienda.plataforma.venta.repository.CheckoutSesionRepository;
 import com.tienda.plataforma.venta.repository.DescuentoRepository;
@@ -74,6 +75,7 @@ public class PedidoService {
 	private final FacturacionService facturacion;
 	private final PagoService pagosService;
 	private final TasaImpuestoRepository tasas;
+	private final TiendaPasarelaRepository pasarelasTienda;
 	private final SecureRandom aleatorio = new SecureRandom();
 
 	public PedidoService(CheckoutService checkoutService, CheckoutSesionRepository checkouts,
@@ -85,7 +87,7 @@ public class PedidoService {
 			ArticuloInventarioRepository articulos, NivelInventarioRepository niveles,
 			MovimientoInventarioRepository movimientos, NotificacionService notificaciones,
 			FacturacionService facturacion, PagoService pagosService,
-			TasaImpuestoRepository tasas) {
+			TasaImpuestoRepository tasas, TiendaPasarelaRepository pasarelasTienda) {
 		this.checkoutService = checkoutService;
 		this.checkouts = checkouts;
 		this.checkoutDescuentos = checkoutDescuentos;
@@ -105,6 +107,7 @@ public class PedidoService {
 		this.facturacion = facturacion;
 		this.pagosService = pagosService;
 		this.tasas = tasas;
+		this.pasarelasTienda = pasarelasTienda;
 	}
 
 	public CheckoutResponse crearCheckout(Long clienteId, String slug, CrearCheckoutRequest req) {
@@ -159,9 +162,13 @@ public class PedidoService {
 		pedido.setCliente(checkout.getCliente());
 		pedido.setCheckoutSesion(checkout);
 		pedido.setNumeroPedido(generarNumero(checkout.getTienda().getId()));
-		/** Modo demo (decisión 2026-11-26): el checkout aprueba el pago
-		 * simulado al confirmar, así que el pedido nace PAGADO. */
-		pedido.setEstado(Pedido.PAGADO);
+		/** Stripe test: si la tienda tiene pasarela activa, el pedido nace
+		 * PENDIENTE y el cobro lo confirma el webhook (Payment Element);
+		 * sin pasarela sigue el mock instantáneo (decisión 2026-11-26). */
+		boolean conStripe = pasarelasTienda
+				.findByTiendaIdAndPasarela_CodigoAndActivoTrue(checkout.getTienda().getId(), "stripe")
+				.isPresent();
+		pedido.setEstado(conStripe ? Pedido.PENDIENTE : Pedido.PAGADO);
 		pedido.setMoneda(checkout.getMoneda());
 		pedido.setSubtotal(checkout.getSubtotal());
 		pedido.setDescuentoTotal(checkout.getDescuentoTotal());
@@ -210,7 +217,25 @@ public class PedidoService {
 		impuesto.setCreadoEn(Instant.now());
 		pedidoImpuestos.save(impuesto);
 
-		pagosService.registrarPagoSimulado(pedido, checkout.getId());
+		if (conStripe) {
+			HistorialEstadoPedido h = new HistorialEstadoPedido();
+			h.setPedido(pedido);
+			h.setEstadoAnterior(null);
+			h.setEstadoNuevo(Pedido.PENDIENTE);
+			h.setComentario("Pedido creado, pago pendiente (stripe test, checkout " + checkout.getId() + ")");
+			h.setCreadoEn(Instant.now());
+			historial.save(h);
+		} else {
+			pagosService.registrarPagoSimulado(pedido, checkout.getId());
+
+			HistorialEstadoPedido h = new HistorialEstadoPedido();
+			h.setPedido(pedido);
+			h.setEstadoAnterior(null);
+			h.setEstadoNuevo(Pedido.PAGADO);
+			h.setComentario("Pedido creado y pago simulado aprobado (checkout " + checkout.getId() + ")");
+			h.setCreadoEn(Instant.now());
+			historial.save(h);
+		}
 
 		checkout.setEstado(CheckoutSesion.COMPLETADO);
 		checkouts.save(checkout);
@@ -218,19 +243,13 @@ public class PedidoService {
 		carrito.setActualizadoEn(Instant.now());
 		carritos.save(carrito);
 
-		HistorialEstadoPedido h = new HistorialEstadoPedido();
-		h.setPedido(pedido);
-		h.setEstadoAnterior(null);
-		h.setEstadoNuevo(Pedido.PAGADO);
-		h.setComentario("Pedido creado y pago simulado aprobado (checkout " + checkout.getId() + ")");
-		h.setCreadoEn(Instant.now());
-		historial.save(h);
-
 		notificaciones.notificar(checkout.getTienda().getId(), NotificacionService.NUEVO_PEDIDO,
 				Map.of("pedidoId", pedido.getId(), "numero", pedido.getNumeroPedido(), "total",
 						pedido.getTotal().toString()));
-		notificaciones.notificar(checkout.getTienda().getId(), NotificacionService.PEDIDO_PAGADO,
-				Map.of("pedidoId", pedido.getId(), "numero", pedido.getNumeroPedido()));
+		if (!conStripe) {
+			notificaciones.notificar(checkout.getTienda().getId(), NotificacionService.PEDIDO_PAGADO,
+					Map.of("pedidoId", pedido.getId(), "numero", pedido.getNumeroPedido()));
+		}
 		return new PedidoResponse(pedido.getId(), pedido.getNumeroPedido(), pedido.getEstado(), pedido.getTotal(),
 				pedido.getRealizadoEn(), pedido.getEmailContacto(), pedido.getTelefonoContacto(),
 				pedido.getNotasCliente());

@@ -94,7 +94,7 @@ public class PagoService {
 				throw new ConflictoException("Idempotency-Key ya se usó con otra pasarela");
 			}
 			return new PagoResponse(anterior.getId(), anterior.getEstado(), anterior.getMonto(),
-					anterior.getTransaccionExternaId());
+					anterior.getTransaccionExternaId(), null);
 		}
 		BigDecimal restante = restante(pedido);
 		if (restante.signum() <= 0) {
@@ -126,7 +126,9 @@ public class PagoService {
 		evento.setReferenciaExterna("intento:" + claveCliente);
 		evento.setCreadoEn(Instant.now());
 		eventos.save(evento);
-		return new PagoResponse(pago.getId(), pago.getEstado(), pago.getMonto(), pago.getTransaccionExternaId());
+		String secreto = adapter.secretoCliente(creds, cargo.transaccionExternaId());
+		return new PagoResponse(pago.getId(), pago.getEstado(), pago.getMonto(), pago.getTransaccionExternaId(),
+				secreto);
 	}
 
 	/** Webhook: firma + dedup por event-id + transición válida, todo en TX. */

@@ -101,6 +101,7 @@ public class SecurityConfig {
 								"/api/storefront/*/colecciones",
 								"/api/storefront/*/colecciones/**", "/api/storefront/*/etiquetas",
 								"/api/storefront/*/envios", "/api/storefront/*/tienda").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/storefront/*/pagos/config").permitAll()
 						.requestMatchers("/api/storefront/*/carrito", "/api/storefront/*/carrito/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/storefront/*/visita").permitAll()
 						.requestMatchers("/api/ops/**").hasAuthority("ROLE_admin")

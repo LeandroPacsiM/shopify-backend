@@ -1,24 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, Lock, ShoppingBag } from 'lucide-react';
+import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
+import { loadStripe, type Stripe } from '@stripe/stripe-js';
 import { intentarRestaurar, useCliente } from '../../features/cliente/ClienteAuthContext';
-import { entrarCliente, etiquetaEstadoPedido, registrarCliente } from '../../features/cliente/api';
+import { entrarCliente, etiquetaEstadoPedido, misPedidos, registrarCliente } from '../../features/cliente/api';
 import { obtenerCarrito } from '../../vitrina/gummi/api';
 import type { CarritoVitrina, VitrinaTienda } from '../../vitrina/gummi/tipos';
 import { obtenerTiendaPublica } from '../../vitrina/gummi/api';
 import {
+  configPago,
   confirmarOrden,
   crearDireccion,
+  crearIntentoPago,
   crearOrden,
   formatoPrecio,
   listarDirecciones,
   type Checkout,
+  type ConfigPago,
   type Direccion,
   type PedidoConfirmado,
 } from '../../features/checkout/api';
 
-type Paso = 'cuenta' | 'datos' | 'revision' | 'exito';
+type Paso = 'cuenta' | 'datos' | 'revision' | 'pago' | 'exito';
 
 /** Checkout aislado `/checkout/:slug`: superficie propia (solo logo + volver),
  * cuenta CUSTOMER, datos, revisión con totales congelados y confirmación. */
@@ -34,6 +39,10 @@ export default function CheckoutPage() {
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
   const [procesando, setProcesando] = useState(false);
+  // Stripe test: config de la tienda + secreto del intento.
+  const [cfgPago, setCfgPago] = useState<ConfigPago | null>(null);
+  const [secreto, setSecreto] = useState<string | null>(null);
+  const [pagoPendiente, setPagoPendiente] = useState(false);
 
   // Paso cuenta.
   const [modo, setModo] = useState<'entrar' | 'crear'>('entrar');
@@ -76,11 +85,12 @@ export default function CheckoutPage() {
   useEffect(() => {
     let viva = true;
     setCargando(true);
-    Promise.all([obtenerTiendaPublica(slug), obtenerCarrito(slug)])
-      .then(([t, c]) => {
+    Promise.all([obtenerTiendaPublica(slug), obtenerCarrito(slug), configPago(slug).catch(() => null)])
+      .then(([t, c, cfg]) => {
         if (!viva) return;
         setTienda(t);
         setCarrito(c);
+        if (cfg) setCfgPago(cfg);
       })
       .catch(() => {})
       .finally(() => viva && setCargando(false));
@@ -88,6 +98,15 @@ export default function CheckoutPage() {
       viva = false;
     };
   }, [slug]);
+
+  const stripePromise = useMemo<Promise<Stripe | null> | null>(() => {
+    if (cfgPago?.proveedor === 'stripe' && cfgPago.clavePublica) {
+      return loadStripe(cfgPago.clavePublica);
+    }
+    return null;
+  }, [cfgPago]);
+
+  const conStripe = cfgPago?.proveedor === 'stripe' && !!cfgPago?.clavePublica;
 
   useEffect(() => {
     if (!sesion) {
@@ -196,6 +215,17 @@ export default function CheckoutPage() {
     setProcesando(true);
     try {
       const p = await confirmarOrden(sesion, checkout.id);
+      // Stripe test: el pedido nace PENDIENTE; se paga con Payment Element.
+      if (/^pendiente$/i.test(p.estado) && conStripe) {
+        const intento = await crearIntentoPago(sesion, p.id, 'stripe');
+        if (!intento.secretoCliente) {
+          throw new Error('La tienda no expuso el secreto de pago.');
+        }
+        setPedido(p);
+        setSecreto(intento.secretoCliente);
+        setPaso('pago');
+        return;
+      }
       setPedido(p);
       setPaso('exito');
     } catch (err: unknown) {
@@ -573,10 +603,10 @@ export default function CheckoutPage() {
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-[10px] bg-[#1a1a1a] px-4 py-2.5 text-[13px] font-bold text-white transition hover:bg-black disabled:opacity-50"
               >
                 {procesando ? <Loader2 size={16} className="animate-spin" /> : <Lock size={14} />}
-                {procesando ? 'Procesando…' : 'Confirmar y pagar'}
+                {procesando ? 'Procesando…' : conStripe ? 'Continuar al pago' : 'Confirmar y pagar'}
               </button>
               <p className="mt-2 text-center text-[12px] text-[#6d7175]">
-                Pago simulado (modo prueba, sin cargos reales).
+                {conStripe ? 'Pago con tarjeta (modo prueba).' : 'Pago simulado (modo prueba, sin cargos reales).'}
               </p>
               <button
                 type="button"
@@ -592,15 +622,50 @@ export default function CheckoutPage() {
           </div>
         )}
 
+        {!cargando && paso === 'pago' && pedido && stripePromise && secreto && sesion && (
+          <Elements stripe={stripePromise} options={{ clientSecret: secreto }}>
+            <FormularioPagoStripe
+              pedido={pedido}
+              total={checkout?.total ?? pedido.total}
+              alConfirmarWebhook={() => void (async () => {
+                // El webhook marca PAGADO; se sondea hasta 60 s.
+                for (let i = 0; i < 20; i++) {
+                  await new Promise((r) => setTimeout(r, 3000));
+                  try {
+                    const lista = await misPedidos(sesion);
+                    const actual = lista.find((x) => x.numeroPedido === pedido.numeroPedido);
+                    if (actual && actual.estado === 'PAGADO') {
+                      setPedido({ ...pedido, estado: 'PAGADO' });
+                      setPaso('exito');
+                      return;
+                    }
+                  } catch {
+                    /* reintentar */
+                  }
+                }
+                setPagoPendiente(true);
+                setPaso('exito');
+              })()}
+              alError={(m) => setError(m)}
+            />
+          </Elements>
+        )}
+
         {!cargando && paso === 'exito' && pedido && (
           <section className="mx-auto my-10 max-w-[460px] text-center">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#0d5926] text-[34px] font-bold text-white">
-              ✓
+              {pagoPendiente ? '…' : '✓'}
             </div>
-            <h1 className="m-0 mb-5 text-2xl font-extrabold">¡Gracias por tu compra!</h1>
+            <h1 className="m-0 mb-5 text-2xl font-extrabold">
+              {pagoPendiente ? 'Pago en proceso' : '¡Gracias por tu compra!'}
+            </h1>
             <p className="mb-[18px] text-[15px] leading-relaxed text-[#6d7175]">
-              Tu pedido <strong>#{pedido.numeroPedido}</strong> fue registrado y está{' '}
-              <strong>{etiquetaEstadoPedido(pedido.estado)}</strong>.
+              Tu pedido <strong>#{pedido.numeroPedido}</strong>{' '}
+              {pagoPendiente ? (
+                <>está <strong>pendiente de confirmación</strong>: tu tarjeta ya fue cargada en modo prueba y el banco avisa en segundos.</>
+              ) : (
+                <>fue registrado y está <strong>{etiquetaEstadoPedido(pedido.estado)}</strong>.</>
+              )}
             </p>
             <div className="mb-[18px] flex flex-col gap-1.5 rounded-md border border-[#e8e8ed] bg-white p-4">
               <strong className="text-[15px]">Pedido en preparación</strong>
@@ -609,10 +674,12 @@ export default function CheckoutPage() {
               </span>
             </div>
             <div className="mb-[22px] flex justify-center gap-2 text-lg">
-              <span>Total pagado</span>
+              <span>{pagoPendiente ? 'Total' : 'Total pagado'}</span>
               <strong>{formatoPrecio(pedido.total)}</strong>
             </div>
-            <p className="mt-2 text-[12px] text-[#9d9d9d]">Pago simulado (modo prueba, sin cargos reales).</p>
+            {!conStripe && (
+              <p className="mt-2 text-[12px] text-[#9d9d9d]">Pago simulado (modo prueba, sin cargos reales).</p>
+            )}
             <div className="mt-4 flex justify-center gap-3">
               <Link
                 to={`/t/${slug}`}
@@ -637,5 +704,74 @@ export default function CheckoutPage() {
         )}
       </main>
     </div>
+  );
+}
+
+/** Paso de pago con tarjeta (Stripe test): Payment Element + confirmación. */
+function FormularioPagoStripe({
+  pedido,
+  total,
+  alConfirmarWebhook,
+  alError,
+}: {
+  pedido: PedidoConfirmado;
+  total: number;
+  alConfirmarWebhook: () => void;
+  alError: (m: string) => void;
+}) {
+  const stripe = useStripe();
+  const elements = useElements();
+  const [pagando, setPagando] = useState(false);
+  const [mensaje, setMensaje] = useState<string | null>(null);
+
+  async function onPagar(e: FormEvent) {
+    e.preventDefault();
+    if (!stripe || !elements) return;
+    setPagando(true);
+    setMensaje(null);
+    try {
+      const r = await stripe.confirmPayment({
+        elements,
+        redirect: 'if_required',
+      });
+      if (r.error) {
+        setMensaje(r.error.message ?? 'La tarjeta fue rechazada.');
+        return;
+      }
+      // confirmPayment aceptó: el webhook marca PAGADO (se sondea fuera).
+      alConfirmarWebhook();
+    } catch (err) {
+      alError(err instanceof Error ? err.message : 'No se pudo procesar el pago');
+    } finally {
+      setPagando(false);
+    }
+  }
+
+  return (
+    <section className="mx-auto w-full max-w-[560px] rounded-2xl border border-[#e8e8ed] bg-white p-5 shadow-sm">
+      <h2 className="m-0 text-[15px] font-bold">Paga con tarjeta (prueba)</h2>
+      <p className="mt-1 text-[13px] text-[#6d7175]">
+        Pedido #{pedido.numeroPedido} · {formatoPrecio(total)}. Usa <b>4242 4242 4242 4242</b>,
+        cualquier fecha futura y CVC.
+      </p>
+      <form onSubmit={onPagar} className="mt-3 flex flex-col gap-3">
+        <PaymentElement options={{ layout: 'tabs' }} />
+        {mensaje && (
+          <p className="m-0 rounded-[10px] bg-[#fdeceb] p-3 text-[13px] font-semibold text-[#d72c0d]">
+            {mensaje}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={pagando || !stripe || !elements}
+          className="rounded-[10px] bg-[#1a1a1a] px-4 py-2.5 text-[13px] font-bold text-white disabled:opacity-50"
+        >
+          {pagando ? 'Procesando…' : `Pagar ${formatoPrecio(total)}`}
+        </button>
+      </form>
+      <p className="mt-2 text-center text-[12px] text-[#6d7175]">
+        Sin cargos reales: tarjeta de prueba de Stripe.
+      </p>
+    </section>
   );
 }

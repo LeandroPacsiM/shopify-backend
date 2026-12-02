@@ -90,6 +90,8 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/auth/invitaciones", "/auth/invitaciones/**").authenticated()
 						.requestMatchers("/auth/tiendas").authenticated()
+						// Clave publicable del pago del plan (mismo nivel que las pk de Elements).
+						.requestMatchers(HttpMethod.GET, "/api/config/facturacion").permitAll()
 						.requestMatchers("/auth/**", "/swagger-ui/**", "/v3/api-docs/**", "/api/webhooks/**").permitAll()
 						// WebSocket nativo en /ws: el handshake no lleva JWT; la
 						// autenticación ocurre en el frame STOMP CONNECT (WsAuthInterceptor).

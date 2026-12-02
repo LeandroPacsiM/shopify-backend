@@ -2,11 +2,33 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { loadStripe, type Stripe } from '@stripe/stripe-js';
 
-const PK_TEST = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined)?.trim() || '';
+/** pk del cobro del plan: env de build si existe; si no, la pide al
+ * backend (runtime), igual que la pk por tienda del checkout. */
+const PK_EMBED = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined)?.trim() || '';
+let cachePk: string | null = null;
 let promesaStripe: Promise<Stripe | null> | null = null;
 
+async function clavePublica(): Promise<string> {
+  if (PK_EMBED) return PK_EMBED;
+  if (cachePk != null) return cachePk;
+  try {
+    const r = await fetch('/api/config/facturacion');
+    if (r.ok) {
+      const j = (await r.json()) as { clavePublica?: string };
+      cachePk = (j.clavePublica ?? '').trim();
+    } else {
+      cachePk = '';
+    }
+  } catch {
+    cachePk = '';
+  }
+  return cachePk;
+}
+
 function stripe() {
-  if (!promesaStripe) promesaStripe = PK_TEST ? loadStripe(PK_TEST) : Promise.resolve(null);
+  if (!promesaStripe) {
+    promesaStripe = clavePublica().then((pk) => (pk ? loadStripe(pk) : null));
+  }
   return promesaStripe;
 }
 
@@ -28,6 +50,17 @@ export default function PagoPrueba({
   const [lista, setLista] = useState(false);
   const [pagando, setPagando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pk, setPk] = useState<string | null>(null);
+
+  useEffect(() => {
+    let viva = true;
+    clavePublica().then((k) => {
+      if (viva) setPk(k);
+    });
+    return () => {
+      viva = false;
+    };
+  }, []);
 
   useEffect(() => {
     let viva = true;
@@ -36,6 +69,7 @@ export default function PagoPrueba({
     refElements.current?.unmount();
     refElements.current = null;
     refStripeElements.current = null;
+    if (!pk) return;
     stripe().then((s) => {
       if (!viva || !s || !refTarjeta.current) return;
       const elements = s.elements({ clientSecret });
@@ -51,7 +85,7 @@ export default function PagoPrueba({
       refElements.current = null;
       refStripeElements.current = null;
     };
-  }, [clientSecret]);
+  }, [clientSecret, pk]);
 
   async function onPagar(e: FormEvent) {
     e.preventDefault();
@@ -92,11 +126,16 @@ export default function PagoPrueba({
     }
   }
 
-  if (!PK_TEST) {
+  if (pk === null) {
+    return <p className="mt-3 text-[13px] text-[#565d6d]">Preparando el pago…</p>;
+  }
+
+  if (!pk) {
     return (
       <p className="mt-3 rounded-[10px] bg-[#f3f3f3] p-[10px] text-[13px] text-[#565d6d]">
-        Falta la llave pública de Stripe en el front (<span className="font-mono">frontend/.env.local</span> con{' '}
-        <span className="font-mono">VITE_STRIPE_PUBLISHABLE_KEY=pk_test_…</span>). Sin ella no se
+        Esta tienda no tiene llave pública de Stripe configurada (variable{' '}
+        <span className="font-mono">STRIPE_PUBLISHABLE_KEY</span> del backend o{' '}
+        <span className="font-mono">VITE_STRIPE_PUBLISHABLE_KEY</span> del front). Sin ella no se
         puede mostrar el formulario de tarjeta.
       </p>
     );

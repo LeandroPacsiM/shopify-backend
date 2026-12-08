@@ -2,7 +2,7 @@
 
 ## Stack decidido (no adivinar)
 
-- Backend: Spring Boot 4.1.2 + Java 17 en `backend/` (`com.tienda.plataforma`, deps web/security/jpa/validation/flyway/postgres/googleauth). No scaffoldear Express por los PDFs de `Clases/`.
+- Backend: Spring Boot 4.1.2 + Java 17 en `backend/` (`com.tienda.plataforma`, deps web/security/jpa/validation/flyway/postgres/googleauth). No scaffoldear Express (decisión tomada con el material de clase, ya retirado del repo).
 - BD dev (ahora, todo local): PostgreSQL local + pgAdmin. Fuente de verdad del esquema: `shopify_db/database/01_esquema_shopify.sql` + `shopify_db/database/migrations/V2–V28.sql` (63 tablas, triggers V22 de owner). Prod (al final): BD en Supabase, despliegue en Render; se apunta vía `DATABASE_URL` / connection string del proyecto.
 - Frontend: SPA staff (React + Vite) implementado en `frontend/` (rutas `/login /registro /email /tiendas/nueva /totp /admin`; proxy `/auth` y `/api` → `localhost:8080`, ver `frontend/README.md` y `frontend/vite.config.ts`). Objetivo: 3 route trees en un solo SPA — `/`+`/admin` (panel de tienda para storeowner/staff, implementado), `/tienda` (CUSTOMER) y `/checkout` (aislado, pendientes). Ver `diagramas/01-arquitectura-frontend.md`. No partir en 2 apps sin pedirlo.
 - Terminología canónica (Fases 1–3 + 2b): tienda = STORE_OWNER (dueño absoluto, 1 por tienda) + STAFF (invitado solo por el owner) / ADMIN plataforma — dueño del software, global, sin front ni intervención en tiendas / CUSTOMER (registro normal nombre/correo/contraseña, cuenta por tienda, `aud=tienda-storefront`; ADR-018). 2FA TOTP solo para staff. Tiendas nuevas: el creador nace STORE_OWNER. `POST /auth/registro` eliminado; staff por `/auth/registro-administrativo`.
@@ -15,7 +15,7 @@
 - Esquema real: `shopify_db/database/01_esquema_shopify.sql` — manda sobre cualquier doc.
 - Reglas que el backend debe implementar: `shopify_db/docs/04-reglas-negocio.md`, `06-seguridad-e-integridad.md`, `08-observaciones.md`.
 - `shopify_db/docs/` es línea base 1.0 y describe el objetivo prod (Supabase + Render). Dev actual: todo local. Si un diagrama no distingue dev/prod, manda esta lista.
-- `Clases/*.pdf` es material de clase, no requisitos. Solo aplica: CRUD, relacional + Flyway, JWT + RBAC, 2FA TOTP, WebSocket solo para notificaciones del panel de tienda (storeowner/staff). No BaaS directo desde frontend, no NoSQL, no Redis/segunda BD.
+- El material de clase (PDFs, ya retirados del repo) no es requisito. Solo aplica: CRUD, relacional + Flyway, JWT + RBAC, 2FA TOTP, WebSocket solo para notificaciones del panel de tienda (storeowner/staff). No BaaS directo desde frontend, no NoSQL, no Redis/segunda BD.
 
 ## API por superficie (no mezclar)
 

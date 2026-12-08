@@ -1,0 +1,24 @@
+# El contexto Docker solo necesita lo que copia backend/Dockerfile:
+# frontend/, backend/ y shopify_db/database/migrations. Todo lo demás
+# (docs, diagramas, postman, config local, git) solo agranda el contexto.
+.git/
+.gitignore
+Clases/
+diagramas/
+postman/
+shopify_db/docs/
+shopify_db/database/01_esquema_shopify.sql
+.opencode/
+.playwright-mcp/
+.vscode/
+.idea/
+opencode.json
+*.md
+!backend/src/main/**/*.md
+backend/target/
+backend/.vs/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.log
+npm-debug.log*

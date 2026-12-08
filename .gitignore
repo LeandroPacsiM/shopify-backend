@@ -31,6 +31,8 @@ postman/Plataforma Tiendas (local)/
 # IDE y SO
 .idea/
 .vscode/
+.vs/
+backend/.vs/
 *.iml
 .DS_Store
 Thumbs.db

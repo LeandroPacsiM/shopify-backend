@@ -31,7 +31,7 @@ Fuente de verdad de la BD actual:
 - `shopify_db/docs/06-seguridad-e-integridad.md`
 - `shopify_db/docs/08-observaciones.md`
 - `shopify_db/docs/07-datos-prueba.md` (plantilla de seed, sin seed ejecutable)
-- `Clases/*.pdf` (Express CRUD, BD relacionales/NoSQL/BaaS, JWT+RBAC, JWT+2FA TOTP, WebSockets)
+- Material de clase, PDFs (retirados del repo; solo queda lo aplicado: Express CRUD, BD relacionales/NoSQL/BaaS, JWT+RBAC, JWT+2FA TOTP, WebSockets)
 
 ### 1.2. Decisiones ya tomadas
 

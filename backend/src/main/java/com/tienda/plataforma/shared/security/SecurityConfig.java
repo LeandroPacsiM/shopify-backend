@@ -79,6 +79,10 @@ public class SecurityConfig {
 						.authenticationEntryPoint((request, response, ex) -> denegar(request, response)))
 				.headers(h -> h
 						.cacheControl(c -> c.disable())
+						// El editor de temas previsualiza la vitrina en un iframe
+						// del mismo origen: se permite SAMEORIGIN y se sigue
+						// bloqueando el embebido de terceros (clickjacking).
+						.frameOptions(f -> f.sameOrigin())
 						.addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
 								new OrRequestMatcher(
 										PathPatternRequestMatcher.withDefaults().matcher("/api/checkout/**"),
